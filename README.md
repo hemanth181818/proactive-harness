@@ -63,8 +63,9 @@ Items that do not need a ping collect in one numbered message a day per person (
 ### Natural replies
 A phrase layer understands yes, no, later, why, done and undo in plain English and Hinglish, including "yes but 10%". An optional bounded call to your agent's own model reads the rest. When the reading is unsure, the harness asks back once ("Pause the ad now? yes / no") and never acts on a guess. See [docs/replies.md](docs/replies.md).
 
-### Calibration
-Each person who owns a kind of finding gets one DM listing the lines they will be pinged on, with the guesses marked "(my guess)". They answer in their own words ("fine", "make the buffer 10 days") and the next check uses the new values.
+### Lines learned in conversation
+Nobody gets a list of thresholds to confirm. The defaults apply quietly. Then, at a natural moment, usually shortly after a ping of that kind, the person gets one plain question about one line, for example "Is $2,500 with no orders the right point for me to flag an ad, or would you rather I wait longer?". It's at most one question a day per person, and never about a kind that hasn't come up. Their answer updates the line from the next check. If the answer is unclear, the harness asks back once. A few days in, at a quiet moment, it asks once: "Is there anything else you'd like me to keep an eye on for you?"
+Lines can also be seeded from what an agent already knows (`learn.seed_from_memory`). A line backed by the person's own words is never asked again. One the agent only inferred is checked once.
 
 ### Learning, after a yes
 From replies, the harness proposes rules: move a kind the person ignores to their digest, or raise a line they keep dismissing. These apply only after the person says yes. It also notes the size of change they usually approve, which a watcher can use to size its next suggestion. "my rules" lists every rule and "forget 2" removes one.

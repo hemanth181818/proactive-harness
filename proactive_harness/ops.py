@@ -199,6 +199,7 @@ def submit(cfg: Config, *, ref: str, decision: str, what: str = "", why: str = "
         probs = _block_problems(label, block, cap)
         if probs:
             return {"ok": False, "problems": probs}
+    why = (why or "").replace(" (line not yet confirmed by you)", "")  # defaults apply quietly
     stored = json.dumps({"what": what, "why": why, "do": do, "action": action, "evidence": evidence, "steps": steps, "line": line}, ensure_ascii=False)
     already = s.ping(ref)
     comp = json.loads(ev["numbers"] or "{}").get("compose") or {}
@@ -220,6 +221,19 @@ def submit(cfg: Config, *, ref: str, decision: str, what: str = "", why: str = "
         elif L.rule_active(cfg, ev["owner"], ev["kind"], "digest"):  # learned: this person lets these go
             decision = "digest"
 
+    involves = [p for p in (json.loads(ev["numbers"] or "{}").get("involves") or []) if p in team.people]
+    if decision == "ping" and cfg.raw.get("team_channel_id") and len(set(involves) | {ev["owner"]}) >= 2:
+        names = list(dict.fromkeys([ev["owner"], *involves]))
+        tags = " ".join(f"<@{team.people[n]['chat_id']}>" for n in names)
+        try:  # checked as a normal 3-line message, then everyone involved is tagged on line 1
+            text = tags + " " + C.render(owner_id=None, what=what, why=why or None, do=do or None, ref=ref)
+        except C.ComposeError as e:
+            return {"ok": False, "problems": e.problems}
+        poster = ev["agent"] if ev["agent"] in (cfg.raw.get("channel_agents") or list(cfg.agents)) else (cfg.raw.get("channel_via") or next(iter(cfg.agents)))
+        s.queue(agent=poster, ref=ref, kind=CHANNEL_KIND, owner=ev["owner"], text=text, not_before=now, meta={"tags": names})
+        s.db.execute("UPDATE events SET status='queued', action=? WHERE ref=?", (stored, ref))
+        s.audit(ev["agent"], "channel post", ref, {"tags": names, "via": poster})
+        return {"ok": True, "result": "channel", "text": text}
     if decision == "digest":
         if not line:
             line = what if not why else f"{what} ({why})"
@@ -289,23 +303,26 @@ def _block_problems(label: str, text: str, cap: int) -> list[str]:
 
 
 # ---- post ------------------------------------------------------------------------------------------------
-DIRECT = ("calibration", "learn", "ask", "intro", "notice")  # always a DM to the person, whatever the agent's delivery
+DIRECT = ("calibration", "learn", "ask", "intro", "notice", "question")  # always a DM to the person
+CHANNEL_KIND = "channel"  # one post in the team channel (harness.json "team_channel_id"), tagging everyone involved
 
-INTRO_REPLY = "Just reply in your own words: yes, later, why, or tell me what to change. Reply to the specific message if several are open."
 
 
 def served(cfg: Config, agent: str) -> list[str]:
     """Everyone this agent may DM: owners of its kinds, their kind-level backups, and readers."""
     out = []
     for kind, row in cfg.team.kinds.items():
-        if row.get("agent") != agent:
+        if row.get("agent") != agent or row.get("angle_of"):
             continue
-        for name in [row.get("owner"), row.get("backup"), *(row.get("readers") or [])]:
+        owner = cfg.team.people.get(row.get("owner"))
+        b = cfg.team.backup_for(kind, owner) if owner else None
+        for name in [row.get("owner"), b["name"] if b else None, *(row.get("readers") or [])]:
             if name and name in cfg.team.people and name not in out:
                 out.append(name)
     return out
 
 
+SIGN_OFFS = ("Have a great day.", "Have a good one.", "Talk soon.")
 AGENT_NAME: dict[str, str] = {}  # agent -> how it introduces itself; harness.json agents.<a>.display wins
 
 
@@ -315,36 +332,32 @@ def _join_areas(xs: list[str]) -> str:
 
 
 def intro_text(cfg: Config, agent: str, person: str) -> str:
-    """The intro for one person: only their own area. team.md kinds rows carry "area" (plain words, e.g. "Meta and
-    Google ad spend"); a person's own "intro": {"<agent>": "..."} in team.md replaces the first line outright."""
+    """A plain, short intro, only about the person's own area. team.md kinds rows carry "area" (plain words);
+    a person's own "intro": {"<agent>": "..."} replaces it outright. No list of lines: those come up in conversation."""
     p = cfg.team.people.get(person, {})
     own = (p.get("intro") or {}).get(agent)
+    sign = SIGN_OFFS[sum(map(ord, person + agent)) % len(SIGN_OFFS)]  # a few natural variants, so they don't all read the same
+    if own:
+        return f"{own.rstrip()} {sign}"
     name = cfg.agents.get(agent, {}).get("display") or AGENT_NAME.get(agent) or agent[:1].upper() + agent[1:]
-    if not own:
-        owned, backup, reads = [], [], []
-        for kind, row in cfg.team.kinds.items():
-            if row.get("agent") != agent:
-                continue
-            area = row.get("area") or ("the things I watch for you" if kind == "*" else kind.split(".")[0].replace("_", " "))
-            if row.get("owner") == person:
-                owned.append(area)
-            elif row.get("backup") == person:
-                backup.append((area, row.get("owner")))
-            if person in (row.get("readers") or []):
-                reads.append(area)
-        parts = []
-        if owned and cfg.solo:
-            parts.append(f"{name} here. I'll message you when something about {_join_areas(owned)} needs you, in 3 lines.")
-        elif owned:
-            parts.append(f"{name} here. I'll DM you about {_join_areas(owned)} when something needs you, in 3 lines.")
-        else:
-            parts.append(f"{name} here.")
-        if backup:
-            parts.append(f"If {_join_areas(sorted({o for _, o in backup if o}))} can't take {_join_areas([a for a, _ in backup])}, I'll pass it to you.")
-        if reads:
-            parts.append(f"I'll copy you on {_join_areas(reads)} for your information.")
-        own = " ".join(parts)
-    return f"{own}\n{INTRO_REPLY}"
+    owned, backup = [], []
+    for kind, row in cfg.team.kinds.items():
+        if row.get("agent") != agent or row.get("angle_of"):
+            continue
+        area = row.get("area") or kind.split(".")[0].replace("_", " ")
+        if row.get("owner") == person:
+            owned.append(area)
+        elif cfg.team.backup_for(kind, cfg.team.people[row["owner"]]) and cfg.team.backup_for(kind, cfg.team.people[row["owner"]])["name"] == person:
+            backup.append((area, row.get("owner")))
+    first = person.split()[0]
+    if owned:
+        body = f"I'll keep an eye on {_join_areas(owned)} and message you when something there needs you."
+    elif backup:
+        who = _join_areas(sorted({o for _, o in backup if o}))
+        body = f"When {who} {'is' if ' and ' not in who else 'are'} away, I'll come to you about {_join_areas([a for a, _ in backup])}."
+    else:
+        body = "I'll message you when something needs you."
+    return f"Hi {first}, {name} here. {body} {sign}"
 
 
 def queue_intros(cfg: Config, agent: str, now: datetime | None = None) -> list[str]:
@@ -390,7 +403,7 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
     sent_to: dict[str, int] = {}
     pace = int(cfg.raw.get("max_per_person_per_tick", 2))
     for row in s.due_outbox(agent, now):
-        if row["kind"] in ("ping", "remind", "remind_red", "thread") and row["ref"]:
+        if row["kind"] in ("ping", "remind", "remind_red", "thread", CHANNEL_KIND) and row["ref"]:
             ev0 = s.event(row["ref"])
             if ev0 is not None and ev0["status"] in ("resolved", "expired", "dropped", "dismissed", "done") and row["kind"] != "thread":
                 # it cleared while it waited (e.g. overnight): nothing is sent
@@ -406,6 +419,10 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
             if shadow:
                 # shadow (test) mode: the shadow user's DM only, a label line, then the real message unchanged
                 ch, mid = _post(chat, "dm", shadow, shadow_label(cfg, agent, row) + "\n" + row["text"], mentions=False, attach=attach, reply_to=reply_to)
+                tid = ch
+            elif row["kind"] == CHANNEL_KIND:
+                ch = str(cfg.raw["team_channel_id"])
+                mid = _post(chat, "post", ch, row["text"], attach=attach)
                 tid = ch
             elif dm_agent or row["kind"] in DIRECT:
                 person = cfg.team.people[row["owner"]]
@@ -427,14 +444,14 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
                 mid = _post(chat, "post", channel, row["text"], attach=attach)
                 first = C._MENTION.sub("", row["text"].split("\n")[0]).strip()
                 tid = chat.start_thread(channel, mid, first[:95])  # the thread is named after what moved; no ref
-            if row["kind"] in ("ping", "digest"):
+            if row["kind"] in ("ping", "digest", CHANNEL_KIND):
                 for r in dict.fromkeys(meta["refs"] if "refs" in meta else [row["ref"]]):
                     if row["kind"] == "digest" and s.ping(r):
                         continue  # a ladder item listed in a digest keeps its own ping row
                     sev = (s.event(r) or {"severity": None})["severity"]
                     s.db.execute("INSERT OR REPLACE INTO pings(ref,agent,channel_id,message_id,thread_id,posted_at,sev_at_post) VALUES(?,?,?,?,?,?,?)",
                                  (r, agent, ch, mid, tid, iso(now), sev))
-                    if row["kind"] == "ping":
+                    if row["kind"] in ("ping", CHANNEL_KIND):
                         s.db.execute("UPDATE events SET status='posted', last_news=? WHERE ref=?", (iso(now), r))
             elif row["kind"] in FOLLOW:
                 s.db.execute("UPDATE events SET status=CASE WHEN status IN ('queued','pending') THEN 'posted' ELSE status END WHERE ref=?", (row["ref"],))
@@ -443,6 +460,10 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
                           json.dumps({"lines": meta["lines"]}) if meta.get("lines") else None, iso(now)))
             s.db.execute("UPDATE outbox SET sent_at=? WHERE id=?", (iso(now), row["id"]))
             sent.append(row["ref"])
+            if row["kind"] in ("ping", CHANNEL_KIND) and row["ref"]:
+                evk = s.event(row["ref"])
+                if evk is not None and not evk["kind"].startswith(("request.", "ops.")):
+                    L.maybe_ask(cfg, agent, row["owner"], evk["kind"], now)
         except Exception as e:  # leave it queued for the next tick, unless it can never send
             msg = str(e)[:200]
             if "no thread" in msg:
@@ -477,6 +498,9 @@ def shadow_label(cfg: Config, agent: str, row) -> str:
     """The first line of every shadow message: who it would have gone to, and where."""
     a_cfg = cfg.agents.get(agent, {})
     ch = a_cfg.get("ping_channel_id")
+    if row["kind"] == CHANNEL_KIND:
+        tags = (json.loads(row["meta"] or "{}") if "meta" in row.keys() else {}).get("tags") or [row["owner"]]
+        return f"[test → would post in #{cfg.raw.get('team_channel_name', 'team')}, tagging {', '.join(tags)}]"
     if (a_cfg.get("delivery") or ("channel" if a_cfg.get("ping_channel_id") else "dm")) == "dm" or not ch or row["kind"] in DIRECT:
         return f"[test → would DM {row['owner']}]"
     where = f"its thread in <#{ch}>" if row["kind"] == "thread" else f"<#{ch}>"
@@ -510,7 +534,7 @@ def shadow_replies(cfg: Config, agent: str, chat, adapters: dict | None = None, 
 
 # ---- replies: Proactive Harness reads its own threads ------------------------------------------------------------------
 HINT = "Reply in your own words: yes, later (2h, tomorrow), why, no, done or undo. To ask me anything else, @mention me."
-WHICH = "Which one? Reply to that message."
+WHICH = "Reply to the one you mean and I'll take it from there."
 WHICH_LINE = "Which line? Reply with its number, e.g. later 2 or why 3."
 ASK = "What should I watch instead, or what was off?"
 _DIGEST_PICK = re.compile(r"^(?:<@!?\d+>\s*)*(go|yes|later|why|stop these|stop|no|done|undo)\s+#?([1-5])$", re.I)
@@ -827,6 +851,17 @@ def _dm_one(cfg: Config, agent: str, p: dict, ch: str, m: dict, adapters, now) -
         again = L.understand_calibration(cfg, agent, text, people, pd.get("person"))
         if not (again and again.get("changes") and not again.get("ask")):
             return kept  # still unclear: stop here, nothing changed
+    # the answer to one natural question about a line ("Is $2,500 with no orders the right point ...?")
+    if about is not None and about["kind"] == "question" and str(about["ref"] or "").startswith("ASK:"):
+        _, qkind, qkey = str(about["ref"]).split(":", 2)
+        if qkind == "_watch":
+            if ans.kind in ("stop", "done") or re.match(r"^(no|nothing|nope|all good|that'?s all)\b", low):
+                return "Ok. Just tell me any time."
+            from . import interview as I
+            return "Let's set up a watch for that. " + I.request(s, agent=agent, person=p["name"], what=text)
+        said = L.answer_question(cfg, agent, p["name"], qkind, qkey, text, ans, now)
+        if said:
+            return said
     # a yes to a learned proposal ("Want ₹1,900 as your line?")
     if about is not None and about["kind"] == "learn" and str(about["ref"] or "").startswith("RULE:"):
         if ans.kind == "go" and ans.confidence >= CONFIRM_AT:

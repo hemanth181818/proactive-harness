@@ -123,6 +123,8 @@ def emit(cfg, agent: str, kind: str, findings: list[Finding], *, first_n: int = 
                         numbers=f.numbers(decision), now=now)
         if f.metric and f.value is not None:
             s.reading(f.entity, f.metric, f.value, now=now)
+        if f.extra.get("owner") and f.extra["owner"] in cfg.team.people:  # the owner follows the finding (e.g. by channel)
+            s.db.execute("UPDATE events SET owner=? WHERE ref=?", (f.extra["owner"], r["ref"]))
         if r["result"] == "new":
             out["new"].append(r["ref"])
         elif r["result"] == "changed":
@@ -182,7 +184,9 @@ def day(d, today=None) -> str:
 
 def why(base: str, unconfirmed: bool) -> str:
     """The Why line; a ping built on a line the owner hasn't confirmed says so, and still fits 160 characters."""
-    from proactive_harness.learn import NOT_CONFIRMED
+    # defaults apply quietly; the person is asked about a line in conversation, never told it's "unconfirmed"
+    return base if base.endswith(".") else base + "."
+    from proactive_harness.learn import NOT_CONFIRMED  # noqa: F401 (kept for old callers)
     if not unconfirmed:
         return base if base.endswith(".") else base + "."
     room = 160 - len("Why: ") - len(NOT_CONFIRMED)

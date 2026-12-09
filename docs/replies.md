@@ -68,25 +68,21 @@ A clear yes then runs exactly what was asked. A no answers "Ok, leaving it." Any
 
 Two "no" answers on a kind within 14 days turn that person's later pings of the kind into digest lines.
 
-## Calibration replies
+## Answers to a line question
 
-With `calibrate` on, each person who owns a kind of finding (in a one-person install, you) gets one DM listing their lines:
+There is no calibration DM. A line comes up one plain question at a time (see [how-it-works.md](how-it-works.md)), for example:
 
 ```
-Mina, confirm the lines I'll ping you on. Ones marked (my guess) are mine; the rest are team rules:
-1. Ad spend with 0 orders today: $50+ spent today, 0 orders (my guess) · urgent over $150 (my guess)
-All fine, or anything to change?
+Should I flag a losing campaign once it has spent $1,000 in a week, or would you rather I wait longer?
 ```
 
-Accepted answers include:
+The answer can be:
+- a number ("make it 1500", "2k"): it becomes the line from the next check, and the harness says "Saved: ...";
+- a yes ("that's fine"): the line is kept and never asked again;
+- a no with no number: it asks once what would suit better.
 
-- "ok", "all good", "fine", "looks good", "no changes", "sab theek hai": confirm every line as it is;
-- "1 ok": confirm item 1;
-- "1 75", "1 red 200", "change 1 to 75": by item number, and by the key's `word` when an item has several lines;
-- "spend line 75": by alias;
-- plain words: "make the urgent line 200", "fine but warn me at 75". The words in each key's `syn` and `name` point the reply at a line.
+Anything else goes through the normal reply handling. Lines can still be changed any time in plain words ("make the spend alert 50k"), with the same out-of-scope and confirm-back rules as before.
 
-When the reading is a guess, it asks back once: "Change the urgent line to $200? yes / no". On a clear yes it saves and answers "Saved: urgent line at $200, from the next check." Otherwise it keeps the line: "Kept the urgent line at $150." The next watcher run uses the new values.
 
 ## Requests outside the lines
 

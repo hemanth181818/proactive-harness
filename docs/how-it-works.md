@@ -19,7 +19,8 @@ watcher -> finding -> owner -> 3 lines -> reply -> action -> follow-up -> outcom
 6. **Action.** A yes on an item with an action goes through the gateway. The gateway checks limits, approvers and hours, previews the change, runs it once, reads it back, writes an audit row, and supports undo. See [gateway.md](gateway.md).
 7. **Follow-up.** One day and seven days after an action, the harness reports whether the number got better, stayed the same or got worse. If it got worse, it offers an undo.
 8. **Outcome.** Every outcome is stored with the person and the kind.
-9. **Learning.** Patterns become proposals, never silent changes. Examples: "you stopped 3 of these under ₹1,900", "you approved 15% each time", "you didn't answer 3 of these in 2 weeks". Each one applies only after the person's yes, and "my rules" or "forget" undoes it.
+9. **Lines, in conversation.** Nobody gets a list of thresholds. The defaults apply quietly. Shortly after a ping of a kind, the person may get one plain question about one of its lines ("Is $2,500 with no orders the right point for me to flag an ad, or would you rather I wait longer?"). It's at most one question a day, and never about a kind that hasn't come up. A number or a yes updates the line from the next check.
+10. **Learning.** Patterns become proposals, never silent changes. Examples: "you stopped 3 of these under ₹1,900", "you approved 15% each time", "you didn't answer 3 of these in 2 weeks". Each one applies only after the person's yes, and "my rules" or "forget" undoes it.
 
 ## The follow-up sequence
 

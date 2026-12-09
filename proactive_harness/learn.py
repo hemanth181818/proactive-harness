@@ -27,7 +27,7 @@ import statistics
 from datetime import datetime, timedelta
 
 from . import compose as C
-from .timeutil import iso, utcnow
+from .timeutil import from_iso, iso, utcnow
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS thresholds (
@@ -321,7 +321,7 @@ def _saved_phrase(d: dict, kind: str, val: float) -> str:
 
 
 # ---- calibration replies in the person's own words ----------------------------------------------------------
-_OKALL = re.compile(r"^(?:ok(?:ay)?|okk|yes|yeah|yep|sure|fine|all (?:good|fine|ok)|yes,? (?:all )?fine|looks good|lgtm|no changes?|"
+_OKALL = re.compile(r"^(?:ok(?:ay)? all|all ok(?:ay)?|ok(?:ay)?|okk|yes|yeah|yep|sure|fine|all (?:good|fine|ok)|yes,? (?:all )?fine|looks good|lgtm|no changes?|"
                     r"nothing to change|all correct|correct|perfect|sab (?:theek|thik|sahi)(?: hai)?|haan(?: sab)? (?:theek|thik)(?: hai)?|"
                     r"theek hai|thik hai|👍|✅)[.! ]*$")
 _NUM = re.compile(r"(?:[₹$€£]|rs\.?\s*|usd\s*|eur\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k|l|lakh|lakhs|%|x|mins?|minutes?|days?|d|weeks?)?\b", re.I)
@@ -830,3 +830,144 @@ def daily(cfg, agent: str, now=None) -> int:
         n += len(learn(cfg, p, now))
     cfg.store.set_switch(key, "done", "proactive-harness")
     return n
+
+
+# ---- lines learned in conversation (2026-12-09: "ask them slowly, normally") ----------------------------------
+# No list of lines and no "(my guess)": the team defaults apply quietly. At a natural moment, shortly after a ping
+# of a kind, the person is asked ONE plain question about one line of that kind; at most one question a day per
+# person, never about a kind that hasn't come up. Their answer updates the line (asked back once if unclear).
+ASK_SCHEMA = """CREATE TABLE IF NOT EXISTS asked_lines (
+  person TEXT, kind TEXT, key TEXT, asked_at TEXT, answered_at TEXT, answer TEXT, PRIMARY KEY (person, kind, key));"""
+
+
+def _ask_ensure(store):
+    store.db.executescript(ASK_SCHEMA)
+
+
+def question_text(cfg, kind: str, key: str, person: str) -> str:
+    d = defs(cfg)[kind]["keys"][key]
+    val, src = get(cfg, kind, key, person)
+    v = _fmt(d, val)
+    if src == "learned" and d.get("ask"):  # from the agent's own notes about this person: checked once, naturally
+        return "From what I've picked up so far: " + d["ask"].format(v=v)
+    if src == "learned":
+        what = d.get("pt", d.get("say", "{v}")).format(v=v)
+        return f"From what I've picked up, {what} is when you want me to flag {_label(cfg, kind)}. Is that still right?"
+    if d.get("ask"):
+        return d["ask"].format(v=v)
+    what = d.get("pt", d.get("say", "{v}")).format(v=v)
+    return f"Quick question: for {_label(cfg, kind)}, is {what} the right point for me to message you, or should I change it?"
+
+
+def maybe_ask(cfg, agent: str, person: str, kind: str, now=None) -> bool:
+    """After a ping of `kind` to `person`: queue one natural question about one of that kind's lines, if they
+    haven't been asked anything in the last 20 hours and there is a line of this kind they haven't been asked about."""
+    now = now or utcnow()
+    s = cfg.store
+    _ask_ensure(s)
+    if kind not in defs(cfg) or not cfg.raw.get("ask_lines", True):
+        return False
+    last = s.db.execute("SELECT MAX(asked_at) FROM asked_lines WHERE person=?", (person,)).fetchone()[0]
+    if last and from_iso(last) > now - timedelta(hours=20):
+        return False
+    for key in defs(cfg)[kind]["keys"]:
+        if get(cfg, kind, key, person)[1] == "confirmed":
+            continue  # the person's own words, or a team rule: never asked
+        if s.db.execute("SELECT 1 FROM asked_lines WHERE person=? AND kind=? AND key=?", (person, kind, key)).fetchone():
+            continue
+        s.queue(agent=agent, ref=f"ASK:{kind}:{key}", kind="question", owner=person, text=question_text(cfg, kind, key, person),
+                not_before=now + timedelta(minutes=15), meta={"kind": kind, "key": key})
+        s.db.execute("INSERT OR REPLACE INTO asked_lines(person,kind,key,asked_at) VALUES(?,?,?,?)", (person, kind, key, iso(now)))
+        return True
+    return False
+
+
+def answer_question(cfg, agent: str, person: str, kind: str, key: str, text: str, understood, now=None) -> str | None:
+    """A reply to a line question. understood: the replies.Parsed for the text. Returns what to say, or None when
+    it isn't an answer (the normal handling takes over)."""
+    now = now or utcnow()
+    _ask_ensure(cfg.store)
+    d = defs(cfg)[kind]["keys"][key]
+    cur = get(cfg, kind, key, person)[0]
+    t = " ".join(text.lower().split())
+    val = _value(t)
+    if val and not _foreign_metric(t, {kind}):
+        v = val[0]
+        set_threshold(cfg, person, kind, key, v, "confirmed", "changed by the owner", now)
+        cfg.store.db.execute("UPDATE asked_lines SET answered_at=?, answer=? WHERE person=? AND kind=? AND key=?", (iso(now), str(v), person, kind, key))
+        return f"Saved: {_saved_phrase(d, kind, v)}, from the next check."
+    if understood.kind == "go" and not understood.change:
+        set_threshold(cfg, person, kind, key, cur, "confirmed", "kept by the owner", now)
+        cfg.store.db.execute("UPDATE asked_lines SET answered_at=?, answer='keep' WHERE person=? AND kind=? AND key=?", (iso(now), person, kind, key))
+        return f"Good, I'll keep it at {_fmt(d, cur)}."
+    if understood.kind == "stop":
+        return "What would suit you better? A number is fine, e.g. " + _fmt(d, d.get("example", cur)) + "."
+    return None
+
+
+def maybe_ask_watch(cfg, agent: str, person: str, now=None, after_days: float = 3) -> bool:
+    """A few days in, at a quiet moment (working hours, nothing else sent to them today): one plain question about
+    what else to watch. Asked once per person per agent."""
+    from .timeutil import Hours
+    now = now or utcnow()
+    s = cfg.store
+    _ask_ensure(s)
+    if s.db.execute("SELECT 1 FROM asked_lines WHERE person=? AND kind='_watch' AND key=?", (person, agent)).fetchone():
+        return False
+    s.db.execute("CREATE TABLE IF NOT EXISTS intros (agent TEXT, person TEXT, shadow INTEGER, queued_at TEXT, PRIMARY KEY (agent, person, shadow))")
+    r = s.db.execute("SELECT queued_at FROM intros WHERE agent=? AND person=? AND shadow=?", (agent, person, 1 if cfg.shadow_to else 0)).fetchone()
+    p = cfg.team.people.get(person)
+    if not r or not p or from_iso(r["queued_at"]) > now - timedelta(days=after_days):
+        return False
+    if not Hours(p).working(now) or s.pings_today(person, now) > 0:
+        return False
+    last = s.db.execute("SELECT MAX(asked_at) FROM asked_lines WHERE person=?", (person,)).fetchone()[0]
+    if last and from_iso(last) > now - timedelta(hours=20):
+        return False
+    s.queue(agent=agent, ref="ASK:_watch:" + agent, kind="question", owner=person, not_before=now,
+            text="Is there anything else you'd like me to keep an eye on for you?", meta={"kind": "_watch"})
+    s.db.execute("INSERT OR REPLACE INTO asked_lines(person,kind,key,asked_at) VALUES(?,?,?,?)", (person, "_watch", agent, iso(now)))
+    return True
+
+
+def seed_from_memory(cfg, items: list[dict], now=None) -> dict:
+    """Seed people's lines from what the agents already learned (their memory and skill notes). A line backed by
+    the person's own words is stored "confirmed" (never asked); one the agent inferred is "learned" (checked once,
+    naturally). The source (file and short quote) is kept in the note; never anything secret.
+    Preferences that aren't a number go to the preferences table. Returns counts and conflicts with the defaults."""
+    now = now or utcnow()
+    s = cfg.store
+    s.db.execute("CREATE TABLE IF NOT EXISTS preferences (person TEXT, statement TEXT, quote TEXT, source TEXT, status TEXT, at TEXT)")
+    out = {"lines": 0, "preferences": 0, "conflicts": [], "skipped": []}
+    for it in items:
+        person, kind, key, val = it.get("person"), it.get("kind"), it.get("key"), it.get("value")
+        status = "confirmed" if it.get("status") == "confirmed" else "learned"
+        src = f"memory: {it.get('source', '')}: {str(it.get('quote', ''))[:120]}"
+        if kind and key and val is not None and kind in defs(cfg) and key in defs(cfg)[kind]["keys"]:
+            people = [person] if person in cfg.team.people else ([p for p in agent_people_all(cfg, kind)] if person == "team" else [])
+            if not people:
+                out["skipped"].append(it)
+                continue
+            dd = defs(cfg)[kind]["keys"][key]
+            default = dd.get("default")
+            if default is not None and float(default) != float(val):
+                kept = status == "learned" and dd.get("source") == "confirmed"  # an inference never overrides a stated team rule
+                out["conflicts"].append({"person": person, "line": f"{kind}.{key}", "default": default, "memory": val, "source": src,
+                                         "used": default if kept else val})
+                if kept:
+                    continue
+            for p in people:
+                set_threshold(cfg, p, kind, key, float(val), status, src, now)
+            out["lines"] += 1
+        else:
+            s.db.execute("INSERT INTO preferences VALUES(?,?,?,?,?,?)", (person, it.get("statement", ""), str(it.get("quote", ""))[:200],
+                                                                       it.get("source", ""), status, iso(now)))
+            out["preferences"] += 1
+    return out
+
+
+def agent_people_all(cfg, kind: str) -> list[str]:
+    try:
+        return [cfg.team.owner_of(kind)[1]["name"]]
+    except Exception:
+        return []

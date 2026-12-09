@@ -40,12 +40,12 @@ or restart the service. On the first tick each person gets one intro DM per agen
 
 ```
 Marketing here. I'll DM you about Meta and Google ad spend when something needs you, in 3 lines.
-Just reply in your own words: yes, later, why, or tell me what to change. Reply to the specific message if several are open.
+Have a great day.
 ```
 
 In a one-person install the intro talks to you directly ("I'll message you when ..."), with no "owner" wording, and `shadow_to` was already your own id, so going live only removes the test label.
 
-Then their calibration DM (when `calibrate` is on), then pings as watchers find things.
+Then pings as watchers find things. There is no list of lines to confirm: each line comes up as one plain question at a natural moment. The first time several pings are open at once and the person answers without replying to one, they get the tip: "Reply to the one you mean and I'll take it from there."
 
 ## 6. Watch the first days
 

@@ -38,6 +38,7 @@ def install(**extra):
     c = json.load(open(os.path.join(d, "harness.json")))
     c["watchers"] = [{"file": "watchers/shop.py", "agent": "ops", "label": "Shop stock check"}]
     c["shadow_to"] = None
+    c["ask_lines"] = False
     c.update(extra)
     json.dump(c, open(os.path.join(d, "harness.json"), "w"))
     t = json.load(open(os.path.join(d, "team.json")))

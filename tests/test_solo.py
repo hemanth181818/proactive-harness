@@ -58,7 +58,8 @@ class Solo(unittest.TestCase):
 
     def test_plain_personal_wording(self):
         d, cfg = solo_install()
-        self.assertTrue(intro_text(cfg, "me", "Sam").startswith("Me here. I'll message you when something about"))
+        self.assertTrue(intro_text(cfg, "me", "Sam").startswith("Hi Sam, Me here. I'll keep an eye on the things I watch for you"))
+        self.assertNotIn("reply", intro_text(cfg, "me", "Sam").lower())
         cal = L.calibration_text(cfg, "me", "Sam")
         self.assertTrue(cal.startswith("Here's when I'll message you."))
         self.assertNotIn("team", cal)

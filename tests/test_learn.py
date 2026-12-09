@@ -31,6 +31,8 @@ def filled_cfg(**extra):
     c.update({"db": "ops.db", "team_md": "team.md", "actions": "actions.json", "thresholds": "thresholds.json"})
     c.pop("shadow_to", None)
     c.pop("classifier", None)  # tests never call a real model
+    c.setdefault("ask_lines", False)  # line questions are tested on their own
+    c.setdefault("ask_watch", False)
     c.update(extra)
     with open(os.path.join(d, "proactive-harness.json"), "w") as f:
         json.dump(c, f)
@@ -145,13 +147,13 @@ class NoRefs(unittest.TestCase):
         mid_a = self.cfg.store.ping(a)["message_id"]
         ch = "DM" + ASHA
         self.d.say(ch, ASHA, "later")
-        self.assertEqual(dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"], "Which one? Reply to that message.")
+        self.assertEqual(dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"], "Reply to the one you mean and I'll take it from there.")
         self.d.say(ch, ASHA, "later", reply_to=mid_a)
         self.assertTrue(dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"].startswith("Ok, back on this"))
         self.assertEqual(self.cfg.store.event(a)["status"], "snoozed")
         self.assertEqual(self.cfg.store.event(b)["status"], "posted")
         self.d.say(ch, ASHA, "go")  # a and b are both still open (snoozed counts): a go is never guessed
-        self.assertEqual(dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"], "Which one? Reply to that message.")
+        self.assertEqual(dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"], "Reply to the one you mean and I'll take it from there.")
         self.d.say(ch, ASHA, "go", reply_to=self.cfg.store.ping(b)["message_id"])
         self.assertIn("Over to you", dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"])
 
@@ -314,7 +316,7 @@ class Loop(unittest.TestCase):
         sam = cfg.store.db.execute("SELECT message_id FROM sent WHERE kind='calibration' AND person='Mina'").fetchone()[0]
         raw.say("DM" + TARA, TARA, "ok all")
         shadow_replies(cfg, "marketing", d, {}, n)
-        self.assertEqual(raw.sent[-1][1], "[test reply]\nWhich one? Reply to that message.")
+        self.assertEqual(raw.sent[-1][1], "[test reply]\nReply to the one you mean and I'll take it from there.")
         raw.say("DM" + TARA, TARA, "roas band 2", reply_to=sam)
         shadow_replies(cfg, "marketing", d, {}, n)
         self.assertEqual(raw.sent[-1][1], "[test reply]\nSaved for Mina: ROAS spread at 2, from the next check.")

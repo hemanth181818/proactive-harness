@@ -70,7 +70,7 @@ def write_install(d: str, *, platform: str = "discord", agents: list[str] | None
         "agents": {a: {"ref_prefix": a[:1].upper(), "delivery": "dm", "digest_at": "09:30"} for a in agents},
         "shadow_to": owner_id or None,
         "_shadow_note": "Shadow mode: every message goes only to shadow_to, labelled with who it was for. Remove it to go live.",
-        "solo": solo, "interviews": False, "calibrate": True, "currency": currency, "tz": tz, "tech_owners": [owner], "dm_fallback_to": owner,
+        "solo": solo, "interviews": False, "calibrate": False, "currency": currency, "tz": tz, "tech_owners": [owner], "dm_fallback_to": owner,
         "watchers": [{"file": "watchers/stale_data.py", "agent": agents[0]}],
         "sources": {},
     }

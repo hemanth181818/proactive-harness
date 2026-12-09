@@ -55,8 +55,12 @@ def tick(cfg: Config, agent: str, chat=None, now: datetime | None = None, adapte
     if cfg.raw.get("intros", True):
         from .ops import queue_intros
         out["intros"] = queue_intros(cfg, agent, now)
-    if cfg.raw.get("calibrate"):
+    if cfg.raw.get("calibrate"):  # off by default: lines come up one natural question at a time instead
         out["calibrations"] = L.queue_calibrations(cfg, agent, now)
+    if cfg.raw.get("ask_watch", True):
+        from .ops import served
+        for person in served(cfg, agent):
+            L.maybe_ask_watch(cfg, agent, person, now)
     L.daily(cfg, agent, now)
     out["due"] = due_tick(cfg, agent, now)
     out["summaries"] = digest_tick(cfg, agent, now)

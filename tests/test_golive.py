@@ -25,8 +25,7 @@ class Intros(unittest.TestCase):
         L.queue_calibrations(cfg, "supply", n)
         post_tick(cfg, "supply", d, n)
         to_ravi = [t for ch, t, *_ in d.sent if ch == "DM" + RAVI]
-        self.assertTrue(to_ravi[0].startswith("Supply here. I'll DM you about "), to_ravi[0])
-        self.assertIn("\nJust reply in your own words: yes, later, why, or tell me what to change.", to_ravi[0])
+        self.assertTrue(to_ravi[0].startswith("Hi Ravi, Supply here."), to_ravi[0])
         self.assertTrue(to_ravi[1].startswith("Ravi, confirm the lines"))
         self.assertEqual(sorted(first), sorted(served(cfg, "supply")))
         shadow = filled_cfg(shadow_to=TARA)
@@ -35,19 +34,17 @@ class Intros(unittest.TestCase):
 
 
 class IntroText(unittest.TestCase):
-    def test_only_the_persons_own_area(self):
-        from proactive_harness.ops import intro_text
+    def test_plain_short_and_only_their_area(self):
+        from proactive_harness.ops import SIGN_OFFS, intro_text
         cfg = filled_cfg()
-        k = cfg.team.kinds
-        for kind in list(k):
-            k[kind] = dict(k[kind], area={"meta": "Meta ad spend", "google_ads": "Google ad spend", "amazon_ads": "Amazon ad spend"}.get(kind.split(".")[0], kind.split(".")[0]))
-        t = intro_text(cfg, "marketing", "Mina").split("\n")[0]
-        self.assertEqual(t, "Marketing here. I'll DM you about Meta ad spend and Google ad spend when something needs you, in 3 lines.")
-        t = intro_text(cfg, "marketing", "Ravi").split("\n")[0]
-        self.assertTrue(t.startswith("Marketing here. I'll DM you about Amazon ad spend when something needs you"), t)
-        self.assertIn("If Mina can't take Meta ad spend and Google ad spend, I'll pass it to you.", t)
-        cfg.team.people["Leo"]["intro"] = {"marketing": "Marketing here. I'll DM you when the website needs you, in 3 lines."}
-        self.assertTrue(intro_text(cfg, "marketing", "Leo").startswith("Marketing here. I'll DM you when the website needs you"))
+        t = intro_text(cfg, "marketing", "Mina")
+        self.assertTrue(t.startswith("Hi Mina, Marketing here. I'll keep an eye on "), t)
+        self.assertTrue(t.endswith(SIGN_OFFS), t)
+        for a in cfg.agents:
+            for p in served(cfg, a):
+                x = intro_text(cfg, a, p)
+                self.assertNotIn("guess", x)
+                self.assertNotIn("reply", x.lower())
 
 
 class StopAll(unittest.TestCase):

@@ -74,7 +74,13 @@ How a token is found, by name, first match wins: the environment variable `PROAC
 | `stop_all_by` | `[]` | people who can DM "stop all" to turn writes off at once, in any agent's DM |
 | `interviews` | `true` | whether `proactive-harness interview` may start onboarding interviews. Always off while `shadow_to` is set. |
 | `intros` | `true` | send each person one intro DM per agent before anything else |
-| `calibrate` | not set (off) | send each owner one DM listing their lines to confirm. `init` turns it on. |
+| `calibrate` | `false` | the old one-DM list of lines; off by default. Lines come up one natural question at a time instead (`ask_lines`). |
+| `ask_lines` | `true` | after a ping, ask the person at most one plain question a day about one line of that kind |
+| `ask_watch` | `true` | a few days in, at a quiet moment, ask once what else to keep an eye on |
+| `intros` | `true` | one short intro DM per agent per person: hello, who it is, what it watches for them, a sign-off |
+| `team_channel_id` | | a team channel: a finding that involves several people (`extra.involves` on the Finding) becomes one post there, tagging each of them |
+| `team_channel_name` | `team` | the channel's name, for shadow labels |
+| `channel_agents` | every agent | the agents that may post in the team channel; others post through `channel_via` |
 | `read_replies` | `harness` | `harness`: the harness reads each person's DM with the agent's bot and answers replies itself. `agent`: your agent relays replies through MCP or HTTP (`dm_reply`). |
 | `later_hours` | `4` | how long a plain "later" snoozes, in working hours |
 

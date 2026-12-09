@@ -84,6 +84,8 @@ Let it run in shadow mode for a day or two. The human sees every message, labell
 - remove `"shadow_to"` from `./ops/harness.json` (docs/going-live.md);
 - each person then gets a short intro and their threshold list to confirm. For one person, `shadow_to` was already their own id, so only the test label goes away.
 
+There is no calibration step: never send people a list of thresholds. The defaults apply, and the harness asks each person about a line one plain question at a time, after a related ping. If the agent already knows someone's thresholds from its own notes, seed them first with `learn.seed_from_memory`: lines the person stated are never asked; lines the agent inferred are checked once. Intros are plain and short: hello, who it is, what it watches for them, a sign-off.
+
 ## 7. Changes (writes), only on the human's yes
 
 Writes are off. To allow an action, both locks must open: `proactive-harness switch writes on`, and that action's row in `actions.json` set to `"via": "local"`. Run `proactive-harness validate <action> <id>` first where the platform supports it. Open one action at a time, after a live test with undo.

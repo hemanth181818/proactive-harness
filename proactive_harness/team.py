@@ -67,6 +67,8 @@ class Team:
         return row["agent"], self.people[row["owner"]]
 
     def backup_of(self, person: dict) -> dict | None:
+        if "backup" in person and person["backup"] is None:
+            return None  # explicitly nobody: their items are never passed on
         b = person.get("backup") or self.escalate_to
         return self.people.get(b) if b else None
 
