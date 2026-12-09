@@ -7,4 +7,4 @@ ENV_PREFIX = "PROACTIVE_HARNESS_"   # environment variables the package reads
 CONFIG_DIR = "proactive-harness"    # the folder `init` writes
 CONFIG_FILE = "harness.json"        # the main config file inside it
 VERSION = "0.1.0"
-HOMEPAGE = "https://github.com/Kortexagent/proactive-harness"
+HOMEPAGE = "https://github.com/hemanth181818/proactive-harness"
