@@ -53,7 +53,10 @@ def check(store, team, table: dict, *, ref: str, action: dict, approver_chat: st
         raise GatewayError(f"needs a go from someone allowed to approve {t}")
     if mode == "named_go" and not row.get("approvers") and not terms:
         raise GatewayError(f"{t} needs a named approver in team.md")
-    if row.get("approvers") and team.by_chat.get(str(approver_chat), {}).get("name") not in row["approvers"]:
+    # who may approve is its own list; each approver's manager stands in when they can't
+    allowed = list(row.get("approvers") or [])
+    allowed += [m["name"] for m in (team.manager_of(team.people.get(n)) for n in list(allowed)) if m and m["name"] not in allowed]
+    if row.get("approvers") and team.by_chat.get(str(approver_chat), {}).get("name") not in allowed:
         raise GatewayError(f"{t} needs a go from {', '.join(row['approvers'])}")
     p = action.get("params", {})
     pct = row.get("max_change_pct", terms.get("max_change_pct") if terms else None)

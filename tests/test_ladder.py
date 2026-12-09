@@ -1,6 +1,7 @@
-"""The follow-up ladder for unanswered pings (2026-12-08), on Asha's Tripod order: next-morning reminder as a
-reply, backup (Owen) after 2 working days or at once when it turns red, daily digest lines after that, a
-closing line when it clears on its own; and the no-deadline path (one digest line, expiry after 3 days)."""
+"""The follow-up ladder for unanswered pings, on Asha's Tripod order: three reminders as replies (5 working hours,
+next working-day start, 5 working hours after that), then her manager Owen, or after one reminder when it turns red;
+daily digest lines after that, a closing line when it clears on its own; and the no-deadline path (one digest line,
+expiry after 3 days)."""
 import os
 import sys
 import tempfile
@@ -66,33 +67,75 @@ class Ladder(unittest.TestCase):
         self.assertTrue(out[0][1].startswith(f"<@{ASHA}> We should order 10,736 of Tripod Y with Phone Clamp now; it runs out around 19 Dec."))
         return self.cfg.store.db.execute("SELECT ref FROM events").fetchone()[0], out[0]
 
-    def test_reminder_backup_digest_and_close(self):
+    def test_three_reminders_then_the_manager_digest_and_close(self):
         ref, ping = self.first_ping()
         mid = self.cfg.store.ping(ref)["message_id"]
         self.assertEqual(self.tick(at(8, 18)), [])                       # same evening: nothing
         self.run_watch(1438, at(9, 10, 5), date(2026, 12, 9))           # next run: cover went down
         self.assertEqual(self.tick(at(9, 10, 5)), [])                    # Wed 10:05: not yet
-        out = self.tick(at(9, 12))                                      # 5 working hours after Tue 16:30: Wed 12:00
+        out = self.tick(at(9, 12))                                      # R1: 5 working hours after Tue 16:30 = Wed 12:00
         self.assertEqual([(o[0], o[1], o[4]) for o in out], [("DM" + ASHA,
             "Still open: Tripod Y with Phone Clamp order. Cover is now 11 days, runs out 19 Dec. Order 10,873?", mid)])
         C.check(out[0][1], max_lines=1)
         self.assertEqual(self.tick(at(9, 16)), [])                      # nothing more yet
-        out = self.tick(at(9, 17))                                      # 5 working hours after the reminder: the backup
+        out = self.tick(at(9, 17))                                      # R2: R1 was the day's first touch, so +5 working hours
+        self.assertEqual([(o[0], o[4]) for o in out], [("DM" + ASHA, mid)])
+        self.assertTrue(out[0][1].startswith("Still open: Tripod Y"))
+        self.assertEqual(self.tick(at(9, 18)), [])                      # never twice in a day after that
+        out = self.tick(at(10, 10, 1))                                  # R3: the next working-day start (10:00)
+        self.assertEqual([(o[0], o[4]) for o in out], [("DM" + ASHA, mid)])
+        self.assertEqual(self.cfg.store.ping(ref)["reminded"], 3)
+        self.assertEqual([o for o in self.tick(at(10, 14)) if "Owen" in o[1]], [])
+        out = self.tick(at(10, 15, 5))                                  # 5 working hours after R3: her manager
         self.assertEqual([(o[0], o[1]) for o in out], [
-            ("DM" + OWEN, "Asha hasn't picked this up: Tripod Y with Phone Clamp runs out 19 Dec, needs a PO of 10,873 today to limit the gap. Can you take it?"),
-            ("DM" + ASHA, "Passed to Owen as well.")])
+            ("DM" + OWEN, "Owen, Asha hasn't picked this up after 3 reminders: Tripod Y with Phone Clamp: 11 days of stock at 137 a day. Order 10,873 now. Can you take it or nudge Asha?"),
+            ("DM" + ASHA, "I've looped in Owen.")])
         self.assertEqual(out[1][4], mid)
-        out = self.tick(at(10, 10, 1))                                  # Thu: one digest line each, no more DMs
+        out = self.tick(at(11, 10, 1))                                  # Fri: one digest line each, no more DMs
         self.assertEqual(sorted(o[0] for o in out), sorted(["DM" + OWEN, "DM" + ASHA]))
         for o in out:
             self.assertTrue(o[1].endswith("\n1. Still open: Tripod Y with Phone Clamp order. Cover is now 11 days, runs out 19 Dec. Order 10,873?"), o[1])
-        self.assertEqual(self.tick(at(10, 15)), [])
-        r = self.run_watch(None, at(10, 16), date(2026, 12, 10))        # a PO / incoming appeared: it clears
+        self.assertEqual(self.tick(at(11, 15)), [])
+        r = self.run_watch(None, at(11, 16), date(2026, 12, 11))        # a PO / incoming appeared: it clears
         self.assertEqual(r["closed"], 2)
-        out = self.tick(at(10, 16))
+        out = self.tick(at(11, 16))
         self.assertEqual([(o[0], o[1]) for o in out], [("DM" + ASHA, "Closed: Tripod Y with Phone Clamp now has a PO or incoming stock."),
                                                       ("DM" + OWEN, "Closed: Tripod Y with Phone Clamp now has a PO or incoming stock.")])
-        self.assertEqual(self.tick(at(14, 11)), [])                     # then nothing
+        self.assertEqual(self.tick(at(15, 11)), [])                     # then nothing
+
+    def test_a_late_ping_spreads_its_reminders(self):
+        from proactive_harness.ops import next_touch
+        from proactive_harness.timeutil import Hours
+        h, gap = Hours(self.cfg.team.people["Asha"]), timedelta(hours=5)
+        ping = at(8, 10)                                                 # Tue 10:00
+        r1 = next_touch(h, ping, None, None, gap); r2 = next_touch(h, ping, ping, r1, gap)
+        r3 = next_touch(h, ping, r1, r2, gap); mgr = next_touch(h, ping, r2, r3, gap)
+        self.assertEqual(h.local(r1).strftime("%a %H:%M"), "Tue 15:00")
+        self.assertEqual(h.local(r2).date(), h.local(r1).date() + timedelta(days=1))   # R2 at the next day's start
+        self.assertEqual(h.local(r3).date(), h.local(r2).date())                        # R3 the same day, 5 working hours on
+        self.assertEqual(r3 - r2, gap)
+        self.assertEqual(h.local(mgr).date(), h.local(r3).date() + timedelta(days=1))  # the manager the next day's start
+
+    def test_a_kinds_row_can_loop_the_manager_in_after_one_reminder(self):
+        self.cfg.team.kinds["supply.order_now"]["escalate_after_reminders"] = 1
+        ref, _ = self.first_ping()
+        self.run_watch(1438, at(9, 10, 5), date(2026, 12, 9))
+        self.assertEqual([o[0] for o in self.tick(at(9, 12))], ["DM" + ASHA])          # the one reminder
+        out = self.tick(at(9, 17))
+        self.assertEqual([o[0] for o in out], ["DM" + OWEN, "DM" + ASHA])
+        self.assertTrue(out[0][1].startswith("Owen, Asha hasn't picked this up after 1 reminder: "))
+
+    def test_nobody_above_the_owner_keeps_it_in_their_own_summary(self):
+        self.cfg.team.people["Asha"].pop("manager")
+        ref, _ = self.first_ping()
+        self.run_watch(1438, at(9, 10, 5), date(2026, 12, 9))
+        for when in (at(9, 12), at(9, 17), at(10, 10, 1)):
+            self.tick(when)
+        self.assertEqual(self.tick(at(10, 15, 5)), [])                  # no manager step, nothing sent
+        self.assertEqual(self.cfg.store.ping(ref)["escalated"], 1)
+        out = self.tick(at(11, 10, 1))                                  # one line a day in her own summary only
+        self.assertEqual([o[0] for o in out], ["DM" + ASHA])
+        self.assertIn("Still open: Tripod Y", out[0][1])
 
     def test_turning_red_escalates_at_once_without_a_changed_ping(self):
         ref, _ = self.first_ping()
@@ -102,8 +145,19 @@ class Ladder(unittest.TestCase):
         self.assertEqual(self.cfg.store.event(ref)["severity"], "red")
         out = self.tick(at(9, 15))
         self.assertEqual([o[0] for o in out], ["DM" + OWEN, "DM" + ASHA])
-        self.assertTrue(out[0][1].startswith("Asha hasn't picked this up: Tripod Y with Phone Clamp runs out 15 Dec, needs a PO of 11,411 today"))
+        self.assertTrue(out[0][1].startswith("Owen, Asha hasn't picked this up after 1 reminder: Tripod Y with Phone Clamp: 7 days of stock at 137 a day. Order 11,411 now."))
+        self.assertEqual(out[1][1], "I've looped in Owen.")
         self.assertFalse(any("Changed:" in o[1] for o in self.d.sent))
+
+    def test_turning_red_before_any_reminder_gets_one_at_once_then_the_manager_2h_on(self):
+        ref, _ = self.first_ping()
+        self.run_watch(900, at(9, 10, 5), date(2026, 12, 9))            # red before reminder 1 was due
+        out = self.tick(at(9, 10, 5))
+        self.assertEqual([o[0] for o in out], ["DM" + ASHA])
+        self.assertTrue(out[0][1].startswith("Still open, red: Tripod Y"), out[0][1])
+        self.assertEqual(self.tick(at(9, 12)), [])                      # on the clock: 2 hours, not yet
+        out = self.tick(at(9, 12, 6))
+        self.assertEqual([o[0] for o in out], ["DM" + OWEN, "DM" + ASHA])
 
     def test_a_reply_stops_the_ladder(self):
         ref, _ = self.first_ping()
@@ -180,9 +234,9 @@ class Fixes1209(unittest.TestCase):
         self.assertEqual(C.fit("a 1, b 2; c 3", 9), "a 1, b 2.")
         self.assertEqual(C.fit("Order 10,873?", 40), "Order 10,873?")
         # every message a full ladder run sends: none cut off
-        lad = Ladder("test_reminder_backup_digest_and_close")
+        lad = Ladder("test_three_reminders_then_the_manager_digest_and_close")
         lad.setUp()
-        lad.test_reminder_backup_digest_and_close()
+        lad.test_three_reminders_then_the_manager_digest_and_close()
         for s in lad.d.sent:
             for line in s[1].split("\n"):
                 self.assertFalse(line.rstrip().endswith(("\u2026", "...")), line)

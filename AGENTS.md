@@ -8,7 +8,7 @@ First ask: **just you, or a team?** Then ask the questions for that branch in on
 
 ### Just you (solo)
 
-One person with their own assistant. There are no backups and no escalation; everything goes to them.
+One person with their own assistant. There is no manager and no escalation; everything goes to them.
 
 1. Which chat do they use: WhatsApp, Telegram, Discord or Slack? (For a personal assistant it is usually WhatsApp or Telegram; see docs/agents-personal.md.)
 2. Their own user ID on that chat (on WhatsApp, their number without `+`). Shadow mode sends everything to them first.
@@ -23,7 +23,7 @@ One person with their own assistant. There are no backups and no escalation; eve
 3. Their time zone and currency.
 4. The agent names they want, e.g. `marketing`, `supply`, `finance`. The default is `ops`.
 5. What should be watched first, e.g. "ad spend with no orders", "products running out of stock", "a table that stops updating". Ask where that data lives (a database, a CSV, an API) and how it's accessed. Ask for credential **names**, never values.
-6. The people: name, chat user ID, working hours, who their backup is, and what each person owns.
+6. The people: name, chat user ID, working hours, who their manager is (looped in after 3 unanswered reminders; nobody for the person at the top), and what each person owns.
 
 ## 1. Install
 
@@ -57,8 +57,8 @@ They paste the token into `./ops/secrets.env` after the `=` on its line. **Never
 
 ## 4. People and first watchers
 
-- Solo: `./ops/team.json` has one person with their hours and quiet hours, and `kinds` maps every kind of finding to them. No `backup`, no `escalate_to`.
-- Team: fill `./ops/team.json` from step 0: people, hours, backups, and `kinds`, which maps each kind of finding to one owner. Technical faults go to `tech_owners` only.
+- Solo: `./ops/team.json` has one person with their hours and quiet hours, and `kinds` maps every kind of finding to them. No `manager`, no `escalate_to`.
+- Team: fill `./ops/team.json` from step 0: people, hours, each person's `manager`, and `kinds`, which maps each kind of finding to one owner. Technical faults go to `tech_owners` only.
 - Write the first watchers from docs/watchers.md. Start from the closest example in `examples/`: `personal-calendar`, `personal-bills`, `personal-deliveries`, `personal-price-watch` or `personal-inbox` for one person; `shopify-stock`, `ads-no-orders` or `stale-data` for a team. Data access is read-only.
 - Put each threshold in `./ops/thresholds.json` as "proposed". The person who owns it confirms or changes it in their own words after go-live.
 
@@ -81,10 +81,11 @@ To connect an agent: `proactive-harness connect hermes --profile <name>`, or fol
 ## 6. Shadow review, then go live (only on the human's yes)
 
 Let it run in shadow mode for a day or two. The human sees every message, labelled with who it was for. When they say go:
+- stop `serve`, then run `proactive-harness --config ./ops/harness.json go-live`: it fixes `watch_from` so dated items (requests, approvals, due dates, ETAs) are only alerted from the last 72 hours (`lookback_hours`) or the date they gave you (`watch_from`), and drops older open ones;
 - remove `"shadow_to"` from `./ops/harness.json` (docs/going-live.md);
-- each person then gets a short intro and their threshold list to confirm. For one person, `shadow_to` was already their own id, so only the test label goes away.
+- each person then gets a short intro. A manager's intro adds one line: "If Mina (ads) hasn't picked something up, I'll loop you in." For one person, `shadow_to` was already their own id, so only the test label goes away.
 
-There is no calibration step: never send people a list of thresholds. The defaults apply, and the harness asks each person about a line one plain question at a time, after a related ping. If the agent already knows someone's thresholds from its own notes, seed them first with `learn.seed_from_memory`: lines the person stated are never asked; lines the agent inferred are checked once. Intros are plain and short: hello, who it is, what it watches for them, a sign-off.
+There is no calibration step: never send people a list of thresholds. The defaults apply, and the harness asks each person about a line one plain question at a time, after a related ping. If the agent already knows someone's thresholds from its own notes, seed them first with `learn.seed_from_memory`: lines the person stated are never asked; lines the agent inferred are checked once. Intros are plain and short: hello, who it is, what it watches for them, for a manager who they'll be looped in about, a sign-off.
 
 ## 7. Changes (writes), only on the human's yes
 

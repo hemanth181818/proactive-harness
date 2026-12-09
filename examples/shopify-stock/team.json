@@ -1,13 +1,13 @@
 {
  "people": [
   {"name": "Sam", "chat_id": "100000000000000001", "tz": "America/New_York", "working_hours": "09:00-18:00",
-   "working_days": "mon-fri", "quiet_hours": "21:00-08:00", "daily_cap": 5, "backup": "Ravi", "approves": {"*": {}}},
+   "working_days": "mon-fri", "quiet_hours": "21:00-08:00", "daily_cap": 5, "approves": {"*": {}}},
   {"name": "Ravi", "chat_id": "100000000000000002", "tz": "America/New_York", "working_hours": "09:00-18:00",
-   "working_days": "mon-fri", "quiet_hours": "21:00-08:00", "daily_cap": 3, "backup": "Sam",
+   "working_days": "mon-fri", "quiet_hours": "21:00-08:00", "daily_cap": 3, "manager": "Sam",
    "approves": {"supply.*": {}}}
  ],
  "kinds": {
-  "stock.*": {"agent": "supply", "owner": "Ravi", "backup": "Sam", "area": "stock and reorders"}
+  "stock.*": {"agent": "supply", "owner": "Ravi", "area": "stock and reorders"}
  },
  "escalate_to": "Sam"
 }

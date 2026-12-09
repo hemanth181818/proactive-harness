@@ -143,7 +143,7 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("--owner"); i.add_argument("--owner-id"); i.add_argument("--tz", default="UTC"); i.add_argument("--currency", default="$")
     i.add_argument("--yes", action="store_true"); i.add_argument("--force", action="store_true")
     i.add_argument("--solo", action="store_true", help="just you and your agent (the default)")
-    i.add_argument("--team", action="store_true", help="a team: people, backups and escalation (add people to team.json)")
+    i.add_argument("--team", action="store_true", help="a team: people, their managers and escalation (add people to team.json)")
     st = sub.add_parser("selftest"); st.add_argument("--send", action="store_true")
     sv = sub.add_parser("serve"); sv.add_argument("--once", action="store_true"); sv.add_argument("--http", type=int)
     w = sub.add_parser("watch"); w.add_argument("--agent"); w.add_argument("--dry", action="store_true")
@@ -159,6 +159,7 @@ def build_parser() -> argparse.ArgumentParser:
     sw = sub.add_parser("switch"); sw.add_argument("name"); sw.add_argument("value")
     k = sub.add_parser("kill"); k.add_argument("target"); k.add_argument("--on", action="store_true")
     sub.add_parser("status")
+    sub.add_parser("go-live", help="at go-live: store watch_from and drop open dated items so only recent ones are alerted")
     sub.add_parser("version")
     iv = sub.add_parser("interview"); iv.add_argument("--agent", required=True); iv.add_argument("--person", action="append", required=True); iv.add_argument("--display")
     lw = sub.add_parser("watches"); lw.add_argument("--agent", required=True)
@@ -234,6 +235,11 @@ def main(argv=None) -> int:
             print(json.dumps({"wakeAgent": False}))
         else:
             print(json.dumps({"wakeAgent": True, "context": {"pending_events": pend[:5], "personal_watches_due": due[:10]}}, ensure_ascii=False))
+        return 0
+    if a.cmd == "go-live":
+        from .sdk.findings import fresh_start
+        r = fresh_start(cfg, state_dir=cfg._p(cfg.raw.get("state_dir", "state")))
+        print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0
     if a.cmd == "switch":
         cfg.store.set_switch(a.name, a.value, "cli")

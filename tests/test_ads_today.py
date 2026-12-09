@@ -81,7 +81,7 @@ class Meta(unittest.TestCase):
             self.assertEqual(r["owner"], "Mina")
             c = json.loads(r["numbers"])["compose"]
             C.render(owner_id="1", what=c["what"], why=c["why"], do=c["do"], ref="K101")
-        self.assertEqual(cfg.team.backup_for("meta.no_orders_today", cfg.team.people["Mina"])["name"], "Ravi")
+        self.assertEqual(cfg.team.manager_of(cfg.team.people["Mina"])["name"], "Ravi")
 
 
 class Google(unittest.TestCase):
@@ -106,14 +106,17 @@ if __name__ == "__main__":
 
 
 class Owners(unittest.TestCase):
-    """2026-12-09: Mina's backup for D2C Meta/Google (watching and approving) is Ravi; Owen is the overall escalation."""
+    """Mina's manager is Ravi: looped in on unanswered D2C Meta/Google items, and he approves when she can't."""
 
-    def test_backup_and_approvers(self):
+    def test_manager_and_approvers(self):
         cfg = filled_cfg()
         sam = cfg.team.people["Mina"]
-        self.assertEqual(sam["backup"], "Ravi")
+        self.assertEqual(sam["manager"], "Ravi")
+        self.assertEqual(cfg.team.manager_of(sam)["name"], "Ravi")
+        self.assertEqual(cfg.team.reports_of("Ravi"), ["Cara", "Mina", "Wes"])
+        self.assertIsNone(cfg.team.manager_of(cfg.team.people["Owen"]))   # nobody above him
         for kind in ("meta.no_orders_today", "google_ads.spend_pace"):
-            self.assertEqual(cfg.team.backup_for(kind, sam)["name"], "Ravi")
+            self.assertEqual(cfg.team.owner_of(kind)[1]["name"], "Mina")
         acts = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples", "d2c-brand", "actions.json"), encoding="utf-8"))
         rows = {k: v for k, v in acts.items() if k.startswith(("meta.", "google_ads."))}
         self.assertEqual(len(rows), 12)

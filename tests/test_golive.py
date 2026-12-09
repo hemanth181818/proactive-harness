@@ -19,7 +19,7 @@ class Intros(unittest.TestCase):
     def test_once_per_person_before_the_calibration_and_shadow_counted_apart(self):
         cfg, d, n = filled_cfg(), DMDiscord(), at(9, 12)
         self.assertIn("Ravi", served(cfg, "supply"))
-        self.assertIn("Owen", served(cfg, "supply"))  # a reader and a backup are served too
+        self.assertIn("Owen", served(cfg, "supply"))  # a reader and a manager are served too
         first = queue_intros(cfg, "supply", n)
         self.assertEqual(queue_intros(cfg, "supply", n), [])  # never resent
         L.queue_calibrations(cfg, "supply", n)

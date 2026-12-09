@@ -36,7 +36,7 @@ Do: Ask Mina to add the video link.
 
 ## Just you
 
-`harness.json` has `"solo": true` and `team.json` has one person, Sam, with no backup and no `escalate_to`. Nothing is ever passed to anyone else. An unanswered item gets a reminder (5 working hours after the message (`remind_after_hours`), or after 2 hours when urgent), a nudge (5 working hours after the reminder, or after 4 hours when urgent), one line a day in the daily summary, and closes after 3 days without an answer. Sam's own working hours and quiet hours apply.
+`harness.json` has `"solo": true` and `team.json` has one person, Sam, with no manager and no `escalate_to`. Nothing is ever passed to anyone else. An unanswered item gets 3 reminders (the first 5 working hours after the message (`remind_after_hours`), the second at the start of the next working day, the third 5 working hours after that; when urgent, every 2 hours on the clock), then one nudge in place of a manager (after 1 reminder when urgent), one line a day in the daily summary, and closes after 3 days without an answer. Sam's own working hours and quiet hours apply.
 
 ## A yes hands over steps
 

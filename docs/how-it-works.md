@@ -12,8 +12,8 @@ watcher -> finding -> owner -> 3 lines -> reply -> action -> follow-up -> outcom
 ```
 
 1. **Watcher.** A function or a script runs on its schedule (`every`) and returns findings: the fact, how bad it is (`severity`, `band`), the call ("Do: ..."), and optionally a change a yes would run (`action`). See [watchers.md](watchers.md).
-2. **Finding.** The harness records it in the ledger as an event, keyed by kind and entity. The same thing seen again is not news. A thing that got worse is news. A thing that cleared is closed.
-3. **Owner.** In a one-person install (`"solo": true`), that is you, for every kind. In a team, the team file maps the kind to one owner, with a backup. Only someone who can act gets it. Technical faults go to the tech owner.
+2. **Finding.** The harness records it in the ledger as an event, keyed by kind and entity. The same thing seen again is not news. A thing that got worse is news. A thing that cleared is closed. A finding about a dated record (a request, an approval, a due date, an ETA) is only alerted when that date is recent: after `watch_from`, which defaults to the last 72 hours (`lookback_hours`) and is fixed at go-live. Older records still feed the baselines and the `Why:` lines. See [watchers.md](watchers.md#dated-findings-and-the-lookback).
+3. **Owner.** In a one-person install (`"solo": true`), that is you, for every kind. In a team, the team file maps the kind to one owner, and each person can name a `manager`. Only someone who can act gets it. Technical faults go to the tech owner.
 4. **3 lines.** The composer writes what moved, `Why:` and `Do:`. Its checks refuse filler, emoji, internal labels, visible refs and cut-off lines. Daily caps, mutes and two dismissals can turn a ping into one line in the daily summary.
 5. **Reply.** People answer in their own words, for example "yes", "later", "why", "haan kar do" or "yes but 10%". When the harness isn't sure, it asks back once. See [replies.md](replies.md).
 6. **Action.** A yes on an item with an action goes through the gateway. The gateway checks limits, approvers and hours, previews the change, runs it once, reads it back, writes an audit row, and supports undo. See [gateway.md](gateway.md).
@@ -26,14 +26,15 @@ watcher -> finding -> owner -> 3 lines -> reply -> action -> follow-up -> outcom
 
 ### Just you (solo)
 
-In a one-person install there is no backup and no escalation. An unanswered item goes:
+In a one-person install there is no manager and no escalation. An unanswered item follows the same timing as a team's, with one nudge to you in place of the manager step:
 
-1. a reminder: 5 working hours after the message (`remind_after_hours`), or after 2 hours when it is urgent (`unanswered_red_hours`);
-2. a nudge: 5 working hours after the reminder, or after 4 hours when it is urgent ("Still waiting on this: ... Shall I keep it in your daily summary?");
-3. one line a day in your daily summary;
-4. it closes after 3 days without an answer.
+1. reminder 1: 5 working hours after the message (`remind_after_hours`);
+2. reminders 2 and 3, at most two touches a working day: after a touch made the same day as the one before it, the next waits for the next working-day start; otherwise it comes 5 working hours later (or at the next working-day start, if that would run past the end of the day);
+3. a nudge where a team would loop in a manager ("Still waiting on this: ... Shall I keep it in your daily summary?"), on the same timing;
+4. one line a day in your daily summary;
+5. it closes 3 days after the message without an answer.
 
-Every item gets this sequence in solo mode, with or without a deadline, urgent ones included.
+Urgent items run on the clock instead: a reminder every 2 hours (`unanswered_red_hours`) and the nudge after 1 unanswered reminder. Every item gets this sequence in solo mode, with or without a deadline.
 
 Your own working hours, working days and quiet hours still apply. This is Sam, with working hours 08:00 to 20:00 every day:
 
@@ -45,6 +46,7 @@ Thu 08:30  -> Sam     Your 3 pm call with Asha clashes with your dentist appoint
            (no reply; it is today, so it is urgent)
 Thu 10:30  -> Sam     the reminder, as a reply to the first message (2 hours later)
 Thu 12:30  -> Sam     Still waiting on this: ... Shall I keep it in your daily summary?
+                      (urgent: the nudge after 1 unanswered reminder, 2 hours on)
 Fri, Sat   summary    one line a day in Sam's daily summary
 Sun        closed     3 days without an answer: the item closes
 ```
@@ -55,7 +57,7 @@ The intro and messages talk to you directly: "I'll message you when ...", with n
 
 ### A team
 
-This is a deadline item, an example of stock running out. The owner is Asha, the backup is Owen, and their working hours are 10:00 to 19:00, Monday to Saturday.
+This is a deadline item, an example of stock running out. The owner is Asha, her manager is Owen, and their working hours are 10:00 to 19:00, Monday to Saturday.
 
 ```
 Tue 15:10  watcher    Tripod Y: 9 days of stock left, the next order lands in 21 days.
@@ -64,17 +66,28 @@ Tue 15:10  -> Asha    <@Asha> Tripod Y runs out in 9 days; the next order lands 
                       Do: Order 1,300 units today.
            (no reply)
 Wed 11:10  -> Asha    Still open: Tripod Y, now 8 days of stock (was 9). Order 1,300 today?
-                      (a reply to the original message, leading with what changed; 5 working hours after the
-                      ping: 3h50 on Tue before 19:00, then 1h10 on Wed)
-           (no reply)
-Wed 16:10  -> Owen    Asha hasn't picked this up: Tripod Y, 8 days of stock left. Can you take it?
-           -> Asha    Passed to Owen as well.
-                      (the backup: 5 working hours after the reminder, or at once if it turns red)
-Thu ...    summaries  one line a day in each person's summary until someone answers or it clears
+                      (reminder 1, a reply to the original message, leading with what changed; 5 working
+                      hours after the ping: 3h50 on Tue before 19:00, then 1h10 on Wed)
+Wed 16:10  -> Asha    reminder 2: reminder 1 was Wednesday's first touch, so 5 working hours later
+Thu 10:00  -> Asha    reminder 3: the day's second touch came already, so the next working-day start
+Thu 15:00  -> Owen    Owen, Asha hasn't picked this up after 3 reminders: Tripod Y, 7 days of stock left.
+                      Can you take it or nudge Asha?
+           -> Asha    I've looped in Owen.
+                      (5 working hours after reminder 3; still unanswered and still open)
+Fri ...    summaries  one line a day in both Asha's and Owen's daily summaries until it closes
 Mon 11:20  Asha       done
            -> Asha    Noted. I'll check the result tomorrow and in a week.
-Tue        watcher    the order shows up in the incoming list: the item resolves, with one closing line if it was still open
+Tue        watcher    the order shows up in the incoming list: the item resolves, with one closing line to Asha and Owen if it was still open
 ```
+
+The rules behind the timing:
+
+- **Two touches a working day at most.** After a touch made on the same day as the one before it, the next one waits for the next working-day start. Otherwise it comes 5 working hours later (`remind_after_hours`), or at the next working-day start if that would run past the end of the day.
+- **Never two within an hour, never in quiet hours.**
+- **How many reminders.** `escalate_after_reminders` in `harness.json` (default 3). A kinds row can set its own, for example `1` for something that can't wait two days.
+- **Nobody above.** A person with no `manager` (often the founder) has no manager step: their unanswered items stay in their own daily summary, one line a day, until they close.
+- **Others to tell.** A kinds row with `"escalate_also": ["Ray"]` and a `team_channel_id` in `harness.json` turns the manager step into one post in the team channel, tagging the manager and those people ("Ravi, Ray: Creator A's product was approved 26 hours ago and Wes hasn't shipped it yet."). The owner gets "I've looped in Ravi and Ray." The finding's `esc` text can say `{owner}`, which becomes the owner's name.
+- **A red item snoozed twice** goes to the manager: "This one is red and Asha has snoozed it twice. Can you take it or nudge Asha?"
 
 In a team, items without a deadline are handled differently:
 
@@ -82,10 +95,10 @@ In a team, items without a deadline are handled differently:
 - They expire after 3 days.
 - An expiry teaches nothing until 3 happen in 14 days, and then only through a proposal the person says yes to.
 
-Urgent (red) items in a team:
+Urgent (red) items in a team, whether red when sent or turning red later:
 
-- They are reminded after 2 hours (the team file's `unanswered_red_hours`).
-- The backup is tagged after 4 hours.
+- They are reminded every 2 hours on the clock (the team file's `unanswered_red_hours`). An item that just turned red gets a reminder at once.
+- The manager is looped in after 1 unanswered reminder.
 
 ## Nights, weekends and holidays
 
@@ -97,8 +110,8 @@ Urgent (red) items in a team:
 | Weekend or holiday | queued for the next working day | as above |
 
 - **Collapse.** If a queued item clears before it is sent, for example spend that settles by 06:00, nothing is sent.
-- **Urgent at night runs on the clock.** An urgent item sent at night is reminded on clock hours (2 hours), and in a team passed to the backup on clock hours (4 hours), not working hours. Night-time working hours would otherwise push it to the next afternoon.
-- **The ladder only advances in working time.** For non-urgent items, the 5 working hours (`remind_after_hours`) to the reminder and again to the backup count only working time: they skip nights, days off and holidays, and never land in quiet hours.
+- **Urgent at night runs on the clock.** An urgent item is reminded on clock hours (every 2 hours), and in a team its owner's manager is looped in after 1 unanswered reminder, also on clock hours, not working hours. Night-time working hours would otherwise push it to the next afternoon.
+- **The ladder only advances in working time.** For non-urgent items, the 5 working hours (`remind_after_hours`) between touches count only working time: they skip nights, days off and holidays, and never land in quiet hours.
 - **Holidays.** List them as `"holidays": ["2026-12-25", ...]` in the team file or `harness.json` for everyone. A person's own `"holidays"` list adds days for that person. A holiday has no working time. Watchers still run.
 - **Writes stay inside their hours.** Every action row has its own hours, for example `07:00-23:30`. An urgent item at 02:00 can ask for approval. Even after a yes, nothing runs until the window opens, and the person gets the steps instead.
 
@@ -106,7 +119,7 @@ Urgent (red) items in a team:
 
 | Time | What happens |
 |---|---|
-| 02:00 | Spend is past the urgent line. The owner gets a ping now, with a reminder at 04:00 and the backup at 06:00 if nobody answers. |
+| 02:00 | Spend is past the urgent line. The owner gets a ping now, with a reminder at 04:00 and their manager at 06:00 if nobody answers. |
 | 02:00 | A minor pace drift. It is queued and goes out at 10:00 with the working day. |
 | 02:00 | Another drift, back to normal by 06:00. Nothing is sent. |
 

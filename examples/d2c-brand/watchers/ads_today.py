@@ -19,7 +19,7 @@ Endpoints (read-only):
     POST /customers/<id>/googleAds:searchStream             GAQL, segments.date DURING TODAY, per campaign
     Google's same-day metrics lag a few hours for conversions; cost is close to real time.
 
-Checks (owner Mina via meta.* / google_ads.*, backup Leo):
+Checks (owner Mina via meta.* / google_ads.*, her manager Ravi):
   <p>.spend_pace       today's spend on pace for 40%+ over (or under) the usual day (same weekday, last 4 weeks)
   <p>.no_orders_today  an ad (Meta) / campaign (Google) past the no-order line today with 0 orders
   <p>.capped_strong    ROAS 1.5x the account's 7-day ROAS or better, and 90%+ of its daily budget spent before 18:00

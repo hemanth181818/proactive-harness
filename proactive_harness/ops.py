@@ -75,7 +75,7 @@ class Config:
         self.shadow_to = str(self.raw.get("shadow_to") or "").strip() or None
         # Interviews message real people, so they are off in shadow mode whatever this says.
         self.interviews_on = bool(self.raw.get("interviews", True)) and not self.shadow_to
-        # solo: one person with their own agent; no backups, no escalation, no "owner" wording
+        # solo: one person with their own agent; no manager, no escalation, no "owner" wording
         self.solo = bool(self.raw.get("solo", len(self.team.people) == 1))
 
     def chat(self, agent: str, token: str | None = None, opener=None):
@@ -309,13 +309,13 @@ CHANNEL_KIND = "channel"  # one post in the team channel (harness.json "team_cha
 
 
 def served(cfg: Config, agent: str) -> list[str]:
-    """Everyone this agent may DM: owners of its kinds, their kind-level backups, and readers."""
+    """Everyone this agent may DM: owners of its kinds, their managers, and readers."""
     out = []
     for kind, row in cfg.team.kinds.items():
         if row.get("agent") != agent or row.get("angle_of"):
             continue
         owner = cfg.team.people.get(row.get("owner"))
-        b = cfg.team.backup_for(kind, owner) if owner else None
+        b = cfg.team.manager_of(owner) if owner else None
         for name in [row.get("owner"), b["name"] if b else None, *(row.get("readers") or [])]:
             if name and name in cfg.team.people and name not in out:
                 out.append(name)
@@ -331,33 +331,52 @@ def _join_areas(xs: list[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
+def _team_line(cfg: Config, agent: str, person: str) -> str:
+    """For a manager: who on this agent they'll be looped in about, plainly. "" when nobody."""
+    reps = []
+    for r in cfg.team.reports_of(person):
+        areas = []
+        for kind, row in cfg.team.kinds.items():
+            if row.get("agent") == agent and row.get("owner") == r and not row.get("angle_of"):
+                areas.append(row.get("area") or kind.split(".")[0].replace("_", " "))
+        if areas:
+            short = (cfg.team.people[r].get("short") or {}).get(agent) or _join_areas(areas)
+            reps.append((r, short))
+    if not reps:
+        return ""
+    if len(reps) == 1:
+        return f"If {reps[0][0]} hasn't picked something up on {reps[0][1]}, I'll loop you in."
+    return f"If {_or_join([f'{n} ({a})' for n, a in reps])} haven't picked something up, I'll loop you in."
+
+
+def _or_join(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " or " + xs[-1]
+
+
 def intro_text(cfg: Config, agent: str, person: str) -> str:
-    """A plain, short intro, only about the person's own area. team.md kinds rows carry "area" (plain words);
-    a person's own "intro": {"<agent>": "..."} replaces it outright. No list of lines: those come up in conversation."""
+    """A plain, short intro: hello, who it is, what it watches for them, then (for a manager) one line that they'll be
+    looped in if their team hasn't picked something up, then a sign-off. team.json kinds rows carry "area" (plain
+    words); a person's "intro": {"<agent>": "..."} replaces the own-area part; "short": {"<agent>": "..."} names
+    their area to a manager. No list of lines: those come up in conversation."""
     p = cfg.team.people.get(person, {})
     own = (p.get("intro") or {}).get(agent)
     sign = SIGN_OFFS[sum(map(ord, person + agent)) % len(SIGN_OFFS)]  # a few natural variants, so they don't all read the same
-    if own:
-        return f"{own.rstrip()} {sign}"
+    team_line = _team_line(cfg, agent, person)
     name = cfg.agents.get(agent, {}).get("display") or AGENT_NAME.get(agent) or agent[:1].upper() + agent[1:]
-    owned, backup = [], []
-    for kind, row in cfg.team.kinds.items():
-        if row.get("agent") != agent or row.get("angle_of"):
-            continue
-        area = row.get("area") or kind.split(".")[0].replace("_", " ")
-        if row.get("owner") == person:
-            owned.append(area)
-        elif cfg.team.backup_for(kind, cfg.team.people[row["owner"]]) and cfg.team.backup_for(kind, cfg.team.people[row["owner"]])["name"] == person:
-            backup.append((area, row.get("owner")))
     first = person.split()[0]
+    if own:
+        return " ".join(x for x in (own.rstrip(), team_line, sign) if x)
+    owned = []
+    for kind, row in cfg.team.kinds.items():
+        if row.get("agent") == agent and not row.get("angle_of") and row.get("owner") == person:
+            owned.append(row.get("area") or kind.split(".")[0].replace("_", " "))
     if owned:
         body = f"I'll keep an eye on {_join_areas(owned)} and message you when something there needs you."
-    elif backup:
-        who = _join_areas(sorted({o for _, o in backup if o}))
-        body = f"When {who} {'is' if ' and ' not in who else 'are'} away, I'll come to you about {_join_areas([a for a, _ in backup])}."
+    elif team_line:
+        body = ""
     else:
         body = "I'll message you when something needs you."
-    return f"Hi {first}, {name} here. {body} {sign}"
+    return " ".join(x for x in (f"Hi {first}, {name} here.", body, team_line, sign) if x)
 
 
 def queue_intros(cfg: Config, agent: str, now: datetime | None = None) -> list[str]:
@@ -420,7 +439,7 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
                 # shadow (test) mode: the shadow user's DM only, a label line, then the real message unchanged
                 ch, mid = _post(chat, "dm", shadow, shadow_label(cfg, agent, row) + "\n" + row["text"], mentions=False, attach=attach, reply_to=reply_to)
                 tid = ch
-            elif row["kind"] == CHANNEL_KIND:
+            elif row["kind"] == CHANNEL_KIND or meta.get("channel"):
                 ch = str(cfg.raw["team_channel_id"])
                 mid = _post(chat, "post", ch, row["text"], attach=attach)
                 tid = ch
@@ -498,7 +517,7 @@ def shadow_label(cfg: Config, agent: str, row) -> str:
     """The first line of every shadow message: who it would have gone to, and where."""
     a_cfg = cfg.agents.get(agent, {})
     ch = a_cfg.get("ping_channel_id")
-    if row["kind"] == CHANNEL_KIND:
+    if row["kind"] == CHANNEL_KIND or (json.loads(row["meta"] or "{}") if "meta" in row.keys() else {}).get("channel"):
         tags = (json.loads(row["meta"] or "{}") if "meta" in row.keys() else {}).get("tags") or [row["owner"]]
         return f"[test → would post in #{cfg.raw.get('team_channel_name', 'team')}, tagging {', '.join(tags)}]"
     if (a_cfg.get("delivery") or ("channel" if a_cfg.get("ping_channel_id") else "dm")) == "dm" or not ch or row["kind"] in DIRECT:
@@ -658,9 +677,9 @@ def handle(cfg: Config, agent: str, thread_id: str, m: dict, adapters: dict | No
         s.react(ev["owner"], ev["kind"], "later", ref, now=now)
         s.timer(ref, "snooze", pr.until)
         if laters >= 2 and ev["severity"] == "red":
-            b = team.backup_for(ev["kind"], owner)
-            if b and b["name"] != owner["name"]:
-                return f"<@{b['chat_id']}> This one is red and snoozed twice. Can you take it?"
+            b = team.manager_of(owner)
+            if b:
+                return f"<@{b['chat_id']}> This one is red and {owner['name']} has snoozed it twice. Can you take it or nudge {owner['name']}?"
         return f"Ok, back on this {Hours(owner).local(pr.until).strftime('%a %H:%M')}."
 
     if pr.kind in ("stop", "stop_kind"):
@@ -1084,105 +1103,148 @@ def _remind_text(ev, red: bool = False) -> str:
 
 
 def _escalate(cfg: Config, agent: str, ev, ping, owner: dict, now: datetime) -> int:
-    """Tag the backup (the kind's own backup, else the person's) in a DM and tell the owner in one line."""
+    """Still unanswered after the reminders: tag the person's manager in a DM, and tell the person in one line.
+    Nobody above them: it stays in their own daily summary, one line a day until it closes. Solo: one nudge to the
+    person in place of the manager step."""
     s, team = cfg.store, cfg.team
+    s.db.execute("UPDATE pings SET escalated=1, escalated_at=? WHERE ref=?", (iso(now), ev["ref"]))
+    kind = "remind_red" if ev["severity"] == "red" else "remind"
     if cfg.solo:  # nobody to pass it to: one nudge, then a line a day in the summary, then it closes
-        s.db.execute("UPDATE pings SET escalated=1, escalated_at=? WHERE ref=?", (iso(now), ev["ref"]))
-        kind = "remind_red" if ev["severity"] == "red" else "remind"
         s.queue(agent=agent, ref=ev["ref"], kind=kind, owner=owner["name"], not_before=now, meta={"reply_to": ping["message_id"]},
                 text=_one_line(f"Still waiting on this: {_short_what(ev)}. Shall I keep it in your daily summary?", "Still waiting on this one."))
         return 1
-    b = team.backup_for(ev["kind"], owner)
-    s.db.execute("UPDATE pings SET escalated=1, escalated_at=? WHERE ref=?", (iso(now), ev["ref"]))
-    if not b or b["name"] == owner["name"]:
+    m = team.manager_of(owner)
+    also = [team.people[n] for n in (team.row_for(ev["kind"]).get("escalate_also") or []) if n in team.people and n != owner["name"]]
+    if also and cfg.raw.get("team_channel_id"):
+        # the kind names others to tell too (e.g. whoever ships a product): ONE team-channel post tagging the
+        # manager and them; the owner gets one line
+        names = list(dict.fromkeys(([m["name"]] if m else []) + [p["name"] for p in also]))
+        c = _comp(ev)
+        body = (c.get("esc") or f"{owner['name']} hasn't picked this up: {_short_what(ev)}.").replace("{owner}", owner["name"]).rstrip()
+        tags = " ".join(f"<@{team.people[n]['chat_id']}>" for n in names)
+        poster = agent if agent in (cfg.raw.get("channel_agents") or list(cfg.agents)) else (cfg.raw.get("channel_via") or next(iter(cfg.agents)))
+        s.queue(agent=poster, ref=ev["ref"], kind="remind", owner=names[0], text=f"{tags} {', '.join(n.split()[0] for n in names)}: {body}",
+                not_before=now, meta={"channel": True, "tags": names})
+        s.queue(agent=agent, ref=ev["ref"], kind="remind", owner=owner["name"], text=f"I've looped in {_join_areas([n.split()[0] for n in names])}.",
+                not_before=now, meta={"reply_to": ping["message_id"]})
+        s.audit("proactive-harness", "escalated", ev["ref"], {"to": names, "where": "team channel"})
+        return 2
+    if not m:
+        s.audit("proactive-harness", "kept in summary", ev["ref"], {"owner": owner["name"]})
         return 0
     c = _comp(ev)
-    esc = (c.get("esc") or f"{_short_what(ev)}.").rstrip()
-    text = _one_line(f"{owner['name']} hasn't picked this up: {esc} Can you take it?",
-                     f"{owner['name']} hasn't picked this up: {_short_what(ev)}. Can you take it?")
-    kind = "remind_red" if ev["severity"] == "red" else "remind"
-    s.queue(agent=agent, ref=ev["ref"], kind=kind, owner=b["name"], text=text, not_before=now)
-    s.queue(agent=agent, ref=ev["ref"], kind=kind, owner=owner["name"], text=f"Passed to {b['name']} as well.", not_before=now,
+    esc = (c.get("esc") or f"{_short_what(ev)}.").replace("{owner}", owner["name"]).rstrip()
+    n = int(ping["reminded"] or 0)
+    after = f" after {n} reminder{'s' if n != 1 else ''}" if n else ""
+    who, mf = owner["name"], m["name"].split()[0]
+    text = _one_line(f"{mf}, {who} hasn't picked this up{after}: {esc} Can you take it or nudge {who}?",
+                     f"{mf}, {who} hasn't picked this up{after}: {_short_what(ev)}. Can you take it or nudge {who}?")
+    s.queue(agent=agent, ref=ev["ref"], kind=kind, owner=m["name"], text=text, not_before=now)
+    s.queue(agent=agent, ref=ev["ref"], kind=kind, owner=owner["name"], text=f"I've looped in {mf}.", not_before=now,
             meta={"reply_to": ping["message_id"]})
-    s.audit("proactive-harness", "escalated", ev["ref"], {"to": b["name"]})
+    s.audit("proactive-harness", "escalated", ev["ref"], {"to": m["name"]})
     return 2
 
 
-def ladder_tick(cfg: Config, agent: str, now: datetime) -> int:
-    """Unanswered pings, in the owner's working hours:
+def next_touch(h: Hours, posted: datetime, prev: datetime | None, last: datetime | None, gap: timedelta) -> datetime:
+    """When the next reminder (or the manager step) is due on a deadline item. Two touches a working day at most:
+    reminder 1 comes `gap` working hours after the ping; after a touch made on the same day as the one before it,
+    the next comes at the next working-day start; after the day's first touch, `gap` working hours later that day
+    (or the next day's start if that would spill over). Never in quiet hours.
+    Ping Mon 10:00 -> R1 Mon 15:00 -> R2 Tue start -> R3 Tue +5h -> manager Wed start."""
+    if last is None:
+        return h.out_of_quiet(h.add_working(posted, gap))
+    before = prev or posted
+    if h.local(last).date() == h.local(before).date():
+        return h.out_of_quiet(h.next_work_start(last))
+    cand = h.add_working(last, gap)
+    if h.local(cand).date() != h.local(last).date():
+        cand = h.next_work_start(last)
+    return h.out_of_quiet(cand)
 
-    * deadline items (numbers.compose.deadline: a stock-out date, ETA, month-end, spend running) never expire while
-      the risk is live: a reminder 5 working hours after the ping (config "remind_after_hours"), as a reply to the
-      original and leading with what changed; the backup 5 working hours after that, or at once if it turns red;
-      after that one line a day in each person's digest until someone answers or it clears (close_resolved);
-    * red-at-posting items keep the 2h reminder and 4h backup timing, leading with what changed;
+
+def _expire(s, ev, now: datetime) -> None:
+    s.db.execute("UPDATE events SET status='expired' WHERE ref=?", (ev["ref"],))
+    s.react(ev["owner"], ev["kind"], "no_reply", ev["ref"], now=now)
+
+
+def ladder_tick(cfg: Config, agent: str, now: datetime) -> int:
+    """Unanswered pings:
+
+    * deadline items (numbers.compose.deadline: a stock-out date, ETA, month-end, spend running), in the owner's
+      working hours (see next_touch): reminder 1 five working hours after the ping (config "remind_after_hours"),
+      reminder 2 at the next working-day start, reminder 3 five working hours after that, each a reply to the
+      original leading with what changed; then, still unanswered and still open, the person's MANAGER (config
+      "escalate_after_reminders", default 3; a kinds row may set its own), and the person gets "I've looped in
+      <manager>."; after that one line a day in both daily summaries until it closes (close_resolved);
+    * urgent items (red at posting, or turning red): reminders on the clock every `unanswered_red_hours` (2), the
+      manager after 1 unanswered reminder; one that just turned red gets a reminder at once;
+    * nobody above the person: no manager step; the item stays in their own daily summary until it closes;
+    * solo (one person, own agent): every item follows the deadline timing, a nudge takes the manager's place, then
+      summary lines, then it closes after 3 days;
     * no-deadline items get one line in the next digest, then expire after 3 days as "no_reply" (not learned from
       until 3 in 14 days, and only after the person says yes).
-    At most one reminder per item per day; reminders count toward the daily cap, red ones don't."""
+    Never two touches within an hour; reminders count toward the daily cap (over it, the reminder becomes a digest
+    line); red ones don't."""
     s, team = cfg.store, cfg.team
     n = 0
+    after_n = int(cfg.raw.get("escalate_after_reminders", 3))
     rows = s.db.execute("SELECT p.* FROM pings p JOIN events e ON e.ref=p.ref WHERE p.agent=? AND p.last_reply_at IS NULL AND e.status='posted'",
                         (agent,)).fetchall()
     for p in rows:
         ev = s.event(p["ref"])
+        posted = from_iso(p["posted_at"])
+        if p["escalated"]:
+            if cfg.solo and now >= posted + timedelta(days=3):  # solo: reminder, nudge, summary lines, then it closes
+                _expire(s, ev, now)
+            continue  # with the manager, or held in the summary: the digest carries it from here
         owner = team.people[ev["owner"]]
         h = Hours(owner)
-        posted = from_iso(p["posted_at"])
-        today = h.local(now).date().isoformat()
-        reminded_today = bool(p["reminded_at"]) and h.local(from_iso(p["reminded_at"])).date().isoformat() == today
+        reminded = int(p["reminded"] or 0)
+        last = from_iso(p["reminded_at"]) if reminded and p["reminded_at"] else posted
         c = _comp(ev)
         born_red = (p["sev_at_post"] or ev["severity"]) == "red"
-        if born_red:
-            urgent_night = not h.working(posted)  # sent outside working hours because it was urgent: clock time
-            remind_at = (posted + timedelta(hours=team.unanswered_red_hours)) if urgent_night else h.add_working(posted, timedelta(hours=team.unanswered_red_hours))
-            esc_at_red = (posted + timedelta(hours=2 * team.unanswered_red_hours)) if urgent_night else h.add_working(posted, timedelta(hours=2 * team.unanswered_red_hours))
-            if not p["reminded"] and now >= remind_at:
+        red_gap = timedelta(hours=team.unanswered_red_hours)
+        if born_red or ((c.get("deadline") or cfg.solo) and ev["severity"] == "red"):
+            # urgent: on the clock, not working hours; one that just turned red gets its reminder now
+            due = now if (not born_red and reminded == 0) else last + red_gap
+            if now < due:
+                continue
+            if reminded >= 1:
+                n += _escalate(cfg, agent, ev, p, owner, now)
+            else:
                 s.queue(agent=agent, ref=ev["ref"], kind="remind_red", owner=owner["name"], text=_remind_text(ev, red=True),
                         not_before=now, meta={"reply_to": p["message_id"]})
-                s.db.execute("UPDATE pings SET reminded=1, reminded_at=? WHERE ref=?", (iso(now), ev["ref"]))
+                s.db.execute("UPDATE pings SET prev_touch_at=COALESCE(reminded_at, posted_at), reminded=reminded+1, reminded_at=? WHERE ref=?", (iso(now), ev["ref"]))
                 n += 1
-            elif p["reminded"] and not p["escalated"] and now >= esc_at_red:
-                n += _escalate(cfg, agent, ev, p, owner, now)
-            elif cfg.solo and p["escalated"] and now >= posted + timedelta(days=3):  # solo: then it closes
-                s.db.execute("UPDATE events SET status='expired' WHERE ref=?", (ev["ref"],))
-                s.react(ev["owner"], ev["kind"], "no_reply", ev["ref"], now=now)
-        elif c.get("deadline") or cfg.solo:  # solo: every item gets reminder, nudge, summary, close
+        elif c.get("deadline") or cfg.solo:  # solo: every item gets reminders, nudge, summary, close
             if not h.working(now):
                 continue
-            # the reminder comes `remind_after_hours` working hours after the ping (default 5), the backup the same again
-            # after the reminder; past the end of the day it carries to the next working start, outside quiet time
             gap = timedelta(hours=float(cfg.raw.get("remind_after_hours", 5)))
-            first = h.out_of_quiet(h.add_working(posted, gap))
-            base = from_iso(p["reminded_at"]) if p["reminded"] and p["reminded_at"] else first
-            esc_at = h.out_of_quiet(h.add_working(base, gap))
-            if cfg.solo:  # the nudge takes the backup's place, on the same timing
-                if p["escalated"] and now >= posted + timedelta(days=3):  # reminder, nudge, summary lines: then it closes
-                    s.db.execute("UPDATE events SET status='expired' WHERE ref=?", (ev["ref"],))
-                    s.react(ev["owner"], ev["kind"], "no_reply", ev["ref"], now=now)
-                    continue
-            turned_red = ev["severity"] == "red"
-            if not p["escalated"] and (now >= esc_at or turned_red):
+            prev = from_iso(p["prev_touch_at"]) if p["prev_touch_at"] else None
+            due = next_touch(h, posted, prev, last if reminded else None, gap)
+            if now < due or (reminded and now - last < timedelta(hours=1)):
+                continue
+            if reminded >= int(team.row_for(ev["kind"]).get("escalate_after_reminders", after_n)):
                 n += _escalate(cfg, agent, ev, p, owner, now)
-            elif not p["reminded"] and now >= first and not reminded_today:
-                if s.pings_today(owner["name"], now) >= int(owner.get("daily_cap", 3)):
-                    s.db.execute("UPDATE pings SET reminded=1, reminded_at=?, in_digest=1 WHERE ref=?", (iso(now), ev["ref"]))
-                else:
-                    s.queue(agent=agent, ref=ev["ref"], kind="remind", owner=owner["name"], text=_remind_text(ev),
-                            not_before=now, meta={"reply_to": p["message_id"]})
-                    s.db.execute("UPDATE pings SET reminded=1, reminded_at=? WHERE ref=?", (iso(now), ev["ref"]))
-                    n += 1
+            elif s.pings_today(owner["name"], now) >= int(owner.get("daily_cap", 3)):
+                s.db.execute("UPDATE pings SET prev_touch_at=COALESCE(reminded_at, posted_at), reminded=reminded+1, reminded_at=?, in_digest=1 WHERE ref=?", (iso(now), ev["ref"]))
+            else:
+                s.queue(agent=agent, ref=ev["ref"], kind="remind", owner=owner["name"], text=_remind_text(ev),
+                        not_before=now, meta={"reply_to": p["message_id"]})
+                s.db.execute("UPDATE pings SET prev_touch_at=COALESCE(reminded_at, posted_at), reminded=reminded+1, reminded_at=? WHERE ref=?", (iso(now), ev["ref"]))
+                n += 1
         else:
             if not p["in_digest"] and now >= h.next_work_start(posted):
                 s.db.execute("UPDATE pings SET in_digest=1 WHERE ref=?", (ev["ref"],))  # one line in the next digest
             if now >= posted + timedelta(days=3):
-                s.db.execute("UPDATE events SET status='expired' WHERE ref=?", (ev["ref"],))
-                s.react(ev["owner"], ev["kind"], "no_reply", ev["ref"], now=now)
+                _expire(s, ev, now)
     return n
 
 
 def close_resolved(cfg: Config, agent: str, refs: list[str], now: datetime | None = None) -> int:
     """An unanswered item that cleared on its own (a PO appeared, stock arrived): one closing line to the owner,
-    and to the backup if it was passed on. Then nothing more."""
+    and to the manager if they were looped in. Then nothing more."""
     now = now or utcnow()
     s, team = cfg.store, cfg.team
     n = 0
@@ -1197,8 +1259,8 @@ def close_resolved(cfg: Config, agent: str, refs: list[str], now: datetime | Non
         s.queue(agent=agent, ref=ref, kind="close", owner=owner["name"], text=text, not_before=now, meta={"reply_to": p["message_id"]})
         n += 1
         if p["escalated"]:
-            b = team.backup_for(ev["kind"], owner)
-            if b and b["name"] != owner["name"]:
+            b = team.manager_of(owner)
+            if b:
                 s.queue(agent=agent, ref=ref, kind="close", owner=b["name"], text=text, not_before=now)
                 n += 1
     return n
@@ -1263,7 +1325,7 @@ def _followup(s: Store, ev, kind: str, cfg: Config | None = None) -> str:
 
 # ---- digest ------------------------------------------------------------------------------------------------
 def _ladder_digest_rows(cfg: Config, agent: str, now: datetime) -> dict[str, list]:
-    """person -> open unanswered items for their digest today: items passed to a backup (owner and backup, from
+    """person -> open unanswered items for their digest today: items past the manager step (owner and manager, from
     the day after), and items flagged for one digest line (no-deadline, or a reminder held back by the cap)."""
     s, team = cfg.store, cfg.team
     out: dict[str, list] = {}
@@ -1276,8 +1338,8 @@ def _ladder_digest_rows(cfg: Config, agent: str, now: datetime) -> dict[str, lis
             out.setdefault(owner["name"], []).append(ev)
         if p["escalated"] and p["escalated_at"] and h.local(from_iso(p["escalated_at"])).date() < h.local(now).date():
             out.setdefault(owner["name"], []).append(ev) if p["in_digest"] != 1 else None
-            b = team.backup_for(ev["kind"], owner)
-            if b and b["name"] != owner["name"]:
+            b = team.manager_of(owner)
+            if b:
                 out.setdefault(b["name"], []).append(ev)
     return out
 

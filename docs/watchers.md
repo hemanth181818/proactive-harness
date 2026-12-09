@@ -118,7 +118,8 @@ A full example is in `examples/ads-no-orders/`.
 | `line` | the one-line digest form: the fact, then the call |
 | `deadline` | `true` for a stock-out date, an ETA, month-end or spend that keeps running: it never expires unanswered |
 | `remind` | the reminder text: current numbers, the call as a question |
-| `esc` | what the backup is told when the item is passed on |
+| `esc` | what the owner's manager is told when they are looped in after the reminders. `{owner}` becomes the owner's name. |
+| `dated` | for event-style findings: when the record that triggers it happened or last changed (a request, an approval, a due date, a PO date, an ETA), as a date, a datetime or an ISO string. Older than `watch_from`: never alerted. Leave it out for state findings. See below. |
 | `closed` | the one line sent if the item clears on its own |
 | `tv` | threshold key to the measured value it was compared with, for the learning loop |
 | `action` | the change a yes would run through the gateway: `{"type", "label", "params"}`. Used only when the type is in `actions.json`. See [gateway.md](gateway.md). |
@@ -136,6 +137,36 @@ Each run, the watcher returns its full list. The harness then:
 - resolves anything no longer in the list, and sends its `closed` line if it was unanswered. A return later is news again.
 
 The baseline is one JSON file per kind in `state_dir`.
+
+## Dated findings and the lookback
+
+Some watchers report on state: stock cover now, today's spend, how fresh a table is. Others report on dated records: a creator's video that was due on a date, an approval request, a product approved but not shipped, a PO, an ETA. On the first run, an event-style watcher can find months of old records that nobody needs to hear about now.
+
+Set `dated` on those findings to when the record happened or last changed. `emit()` then drops every dated finding older than `watch_from`, before anything else:
+
+- `watch_from` is, first match wins: the value `proactive-harness go-live` stored in the ledger; `watch_from` in `harness.json` (an explicit ISO date); now minus `lookback_hours` (default 72).
+- A finding without `dated` is never filtered. State findings leave it out.
+- The lookback only limits what gets alerted. The watcher can still use older history for its baselines and its `Why:` lines.
+- A record that changes later (a request put on hold yesterday) is news again: give it the date of that change.
+- A bare date counts from midnight in the install's `tz`.
+
+```python
+from proactive_harness.sdk import watcher, Finding, short, day
+
+@watcher(kind="creators.ship_pending", agent="marketing", every="1h")
+def unshipped(ctx):
+    out = []
+    for r in ctx.sql("crm", "SELECT id, name, approved_at FROM creators WHERE approved_at IS NOT NULL AND shipped_at IS NULL"):
+        out.append(Finding(kind=ctx.kind, entity=f"ship:{r['id']}", severity="amber", band="unshipped", band_rank=1,
+                           summary=f"{r['name']} approved, not shipped",
+                           what=f"{short(r['name'])}'s product was approved on {day(r['approved_at'])} and hasn't shipped yet.",
+                           why="It usually ships 2 days after approval.", do="Ship it today",
+                           deadline=True, esc=f"{short(r['name'])}'s product is still unshipped and {{owner}} hasn't picked it up.",
+                           dated=r["approved_at"]))   # older than watch_from: never alerted
+    return out
+```
+
+At go-live, `proactive-harness go-live` stores `watch_from` and drops open events that came from dated findings, so the live run starts from recent items only ([going-live.md](going-live.md)). From Python: `fresh_start(cfg)` in `proactive_harness.sdk`; `watch_from(cfg)` and `recent(cfg, findings)` give the cutoff and the filtered list.
 
 ## Try it without sending anything
 

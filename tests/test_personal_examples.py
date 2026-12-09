@@ -40,7 +40,7 @@ class PersonalExamples(unittest.TestCase):
         self.cfgs.append(cfg)
         return cfg
 
-    def test_each_example_is_one_person_with_no_backup(self):
+    def test_each_example_is_one_person_with_no_manager(self):
         for name in EXAMPLES:
             with self.subTest(example=name):
                 with open(os.path.join(ROOT, "examples", name, "harness.json"), encoding="utf-8") as f:
@@ -50,10 +50,10 @@ class PersonalExamples(unittest.TestCase):
                 self.assertIs(raw.get("solo"), True, name)
                 self.assertTrue(raw.get("shadow_to"), name)
                 self.assertEqual(len(team["people"]), 1, name)
-                self.assertNotIn("backup", team["people"][0], name)
+                self.assertNotIn("manager", team["people"][0], name)
                 self.assertNotIn("escalate_to", team, name)
                 for kind, row in team["kinds"].items():
-                    self.assertNotIn("backup", row, f"{name}: {kind}")
+                    self.assertNotIn("escalate_also", row, f"{name}: {kind}")
                     self.assertEqual(row["owner"], team["people"][0]["name"], f"{name}: {kind}")
 
     def test_each_example_finds_something_and_renders(self):

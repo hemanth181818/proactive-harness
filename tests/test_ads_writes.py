@@ -142,7 +142,7 @@ class MetaWrites(Base):
         leo = self.cfg.team.people["Leo"]["discord_id"]
         with self.assertRaisesRegex(G.GatewayError, "needs a go"):
             self.go("K7", {"type": "meta.adset.budget", "params": {"id": "AS1", "from": 12000, "to": 11000}}, who=leo)
-        ravi = self.cfg.team.people["Ravi"]["discord_id"]  # Mina's backup approves too
+        ravi = self.cfg.team.people["Ravi"]["discord_id"]  # Mina's manager approves too
         self.assertEqual(self.go("K8", {"type": "meta.adset.budget", "params": {"id": "AS1", "from": 12000, "to": 11000}}, who=ravi)["status"], "done")
         with self.assertRaisesRegex(G.GatewayError, "stock cover"):
             self.go("K9", {"type": "meta.adset.budget", "params": {"id": "AS1", "from": 11000, "to": 12000}})  # raising blind

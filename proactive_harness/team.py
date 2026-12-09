@@ -5,7 +5,7 @@ exactly what the team confirmed. The prose around it is for people.
 {
   "people": [{"name": "...", "chat_id": "...", "tz": "Asia/Kolkata", "working_hours": "10:00-19:00",
               "working_days": "mon-sat", "quiet_hours": "22:00-08:00", "daily_cap": 3,
-              "backup": "<name>", "approves": {"meta.adset.budget": {"max_change_pct": 20}}}],
+              "manager": "<name>", "approves": {"meta.adset.budget": {"max_change_pct": 20}}}],
   "kinds": {"meta.roas_drop": {"agent": "marketing", "owner": "<name>"}},
   "escalate_to": "<name>",
   "unanswered_red_hours": 2
@@ -47,10 +47,14 @@ class Team:
         for kind, row in self.kinds.items():
             if row.get("owner") not in self.people:
                 problems.append(f"kind {kind}: owner {row.get('owner')!r} is not in people")
-            if row.get("backup") and row["backup"] not in self.people:
-                problems.append(f"kind {kind}: backup {row['backup']!r} is not in people")
             if not row.get("agent"):
                 problems.append(f"kind {kind}: no agent")
+            for n in row.get("escalate_also") or []:
+                if n not in self.people:
+                    problems.append(f"kind {kind}: escalate_also {n!r} is not in people")
+        for name, p in self.people.items():
+            if p.get("manager") and p["manager"] not in self.people:
+                problems.append(f"{name}: manager {p['manager']!r} is not in people")
         if self.escalate_to and self.escalate_to not in self.people:
             problems.append(f"escalate_to {self.escalate_to!r} is not in people")
         if problems:
@@ -66,21 +70,22 @@ class Team:
             raise TeamError(f"no owner for kind {kind!r}; add it to team.md")
         return row["agent"], self.people[row["owner"]]
 
-    def backup_of(self, person: dict) -> dict | None:
-        if "backup" in person and person["backup"] is None:
-            return None  # explicitly nobody: their items are never passed on
-        b = person.get("backup") or self.escalate_to
-        return self.people.get(b) if b else None
-
-    def backup_for(self, kind: str, person: dict) -> dict | None:
-        """The backup for this kind of item: the kinds row's own "backup" (e.g. a founder backing up ordering), else
-        the person's backup, else escalate_to."""
+    def row_for(self, kind: str) -> dict:
+        """The kinds row for an event kind (exact, else the longest matching family), or {}."""
         row = self.kinds.get(kind)
         if row is None:
             hits = [k for k in self.kinds if k.endswith("*") and kind.startswith(k[:-1])]
             row = self.kinds[max(hits, key=len)] if hits else {}
-        b = row.get("backup")
-        return self.people.get(b) if b and b in self.people else self.backup_of(person)
+        return row
+
+    def manager_of(self, person: dict | None) -> dict | None:
+        """Who an unanswered item goes to after the reminders (people "manager"). None: nobody above them; the
+        item stays in their own daily summary instead, one line a day."""
+        m = (person or {}).get("manager")
+        return self.people.get(m) if m and m != (person or {}).get("name") else None
+
+    def reports_of(self, name: str) -> list[str]:
+        return [n for n, p in self.people.items() if p.get("manager") == name]
 
     def may_approve(self, discord_id: str, action: str) -> dict | None:
         """The person's approval terms for this action, or None."""

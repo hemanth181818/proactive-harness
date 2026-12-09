@@ -63,7 +63,7 @@ A clear yes then runs exactly what was asked. A no answers "Ok, leaving it." Any
 | no, with a reason ("no, too small") | "Ok, dropped. Noted why." The reason is kept for learning. |
 | stop these | "Ok, no more ... pings for you. Reply undo stop to bring them back." |
 | done | "Noted. I'll check the result tomorrow and in a week." |
-| later | "Ok, back on this Tue 10:00." A red item snoozed twice is passed to the backup. |
+| later | "Ok, back on this Tue 10:00." A red item snoozed twice goes to the owner's manager: "This one is red and Asha has snoozed it twice. Can you take it or nudge Asha?" |
 | undo | puts the last change back, if it can |
 
 Two "no" answers on a kind within 14 days turn that person's later pings of the kind into digest lines.

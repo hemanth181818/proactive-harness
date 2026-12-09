@@ -35,7 +35,7 @@ Do: Check the Pinecone Power statement and dispute the charge if it is wrong.
 
 ## Just you
 
-`harness.json` has `"solo": true` and `team.json` has one person, Sam, with no backup and no `escalate_to`. A bill that is due is a deadline item: unanswered, it gets a reminder (5 working hours after the message (`remind_after_hours`), or after 2 hours when urgent), a nudge (5 working hours after the reminder, or after 4 hours when urgent), one line a day in the daily summary, and closes after 3 days without an answer. An unusual charge has no deadline: unless it is urgent, it gets one line in the next summary and expires after 3 days. Sam's own working hours and quiet hours apply.
+`harness.json` has `"solo": true` and `team.json` has one person, Sam, with no manager and no `escalate_to`. A bill that is due is a deadline item: unanswered, it gets 3 reminders (the first 5 working hours after the message (`remind_after_hours`), the second at the start of the next working day, the third 5 working hours after that; when urgent, every 2 hours on the clock), then one nudge in place of a manager (after 1 reminder when urgent), one line a day in the daily summary, and closes after 3 days without an answer. An unusual charge has no deadline: unless it is urgent, it gets one line in the next summary and expires after 3 days. Sam's own working hours and quiet hours apply.
 
 ## A yes hands over steps
 

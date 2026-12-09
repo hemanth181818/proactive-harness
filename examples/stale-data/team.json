@@ -1,13 +1,13 @@
 {
  "people": [
   {"name": "Sam", "chat_id": "200000001", "tz": "America/New_York", "working_hours": "09:00-18:00",
-   "working_days": "mon-fri", "quiet_hours": "21:00-08:00", "daily_cap": 5, "backup": "Tara", "approves": {"*": {}}},
+   "working_days": "mon-fri", "quiet_hours": "21:00-08:00", "daily_cap": 5, "approves": {"*": {}}},
   {"name": "Tara", "chat_id": "200000002", "tz": "America/New_York", "working_hours": "10:00-19:00",
-   "working_days": "mon-fri", "quiet_hours": "22:00-08:00", "daily_cap": 4, "backup": "Sam",
+   "working_days": "mon-fri", "quiet_hours": "22:00-08:00", "daily_cap": 4, "manager": "Sam",
    "approves": {"tech.*": {}}}
  ],
  "kinds": {
-  "tech.*": {"agent": "tech", "owner": "Tara", "backup": "Sam", "area": "data loads and jobs"}
+  "tech.*": {"agent": "tech", "owner": "Tara", "area": "data loads and jobs"}
  },
  "escalate_to": "Sam"
 }

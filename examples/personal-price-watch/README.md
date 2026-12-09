@@ -36,7 +36,7 @@ Do: Buy the rain jacket today if you still want it.
 
 ## Just you
 
-`harness.json` has `"solo": true` and `team.json` has one person, Sam, with no backup and no `escalate_to`. Unanswered, it gets a reminder 5 working hours after the message, a nudge 5 working hours after that, one line a day in the daily summary, and it closes after 3 days, like every item in solo mode.
+`harness.json` has `"solo": true` and `team.json` has one person, Sam, with no manager and no `escalate_to`. Unanswered, it gets 3 reminders (5 working hours after the message, the next working-day start, 5 working hours after that), then one nudge, one line a day in the daily summary, and it closes after 3 days, like every item in solo mode.
 
 ## A yes hands over steps
 

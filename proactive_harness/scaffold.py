@@ -1,7 +1,7 @@
 """`proactive-harness init`: write a working install folder.
 
     <dir>/harness.json      chat platform, agents, shadow mode ON, paths
-    <dir>/team.json         people (name, chat id, hours, backup) and which kinds of finding each owns
+    <dir>/team.json         people (name, chat id, hours, manager) and which kinds of finding each owns
     <dir>/thresholds.json   the lines each watcher pings on (each starts as "proposed" until its owner confirms it)
     <dir>/actions.json      what the gateway may change, with limits (every row "steps" = hand over steps, no writes)
     <dir>/secrets.env       token NAMES with empty values (mode 0600): you paste values in, nothing ever prints them
@@ -57,8 +57,8 @@ def stale_data(ctx):
 
 def write_install(d: str, *, platform: str = "discord", agents: list[str] | None = None, owner: str = "Owner",
                   owner_id: str = "", tz: str = "UTC", currency: str = "$", force: bool = False, solo: bool = True) -> list[str]:
-    """solo=True (the default): one person and their own agent, no backups or escalation. solo=False: a team
-    install you add people to (team.json), with backups and the escalation ladder."""
+    """solo=True (the default): one person and their own agent, no manager or escalation. solo=False: a team
+    install you add people to (team.json), each with a manager who is looped in when their items go unanswered."""
     """Write the install folder. Returns the files written. Existing files are kept unless force=True."""
     agents = agents or ["ops"]
     os.makedirs(os.path.join(d, "watchers"), exist_ok=True)
@@ -75,9 +75,11 @@ def write_install(d: str, *, platform: str = "discord", agents: list[str] | None
         "sources": {},
     }
     team = {
+        **({} if solo else {"_read_me": f"Add each person with \"manager\": the name of the person looped in after "
+                                         f"3 unanswered reminders (e.g. \"{owner}\"). {owner} has no manager, so their "
+                                         "unanswered items stay in their own daily summary."}),
         "people": [{"name": owner, "chat_id": owner_id or "REPLACE_WITH_YOUR_CHAT_ID", "tz": tz, "working_hours": "10:00-19:00",
-                    "working_days": "mon-fri", "quiet_hours": "21:00-08:00", "daily_cap": 5,
-                    **({} if solo else {"backup": owner}), "approves": {}}],
+                    "working_days": "mon-fri", "quiet_hours": "21:00-08:00", "daily_cap": 5, "approves": {}}],
         "kinds": ({"*": {"agent": agents[0], "owner": owner, "area": "the things I watch for you"}} if solo else {"tech.*": {"agent": agents[0], "owner": owner}}),
         "escalate_to": owner,
     }

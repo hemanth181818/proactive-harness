@@ -89,8 +89,8 @@ class Store:
         if "meta" not in cols:  # refs of a digest, its line map, attachments (JSON); added 2026-12-08
             self.db.execute("ALTER TABLE outbox ADD COLUMN meta TEXT")
         pcols = {r["name"] for r in self.db.execute("PRAGMA table_info(pings)")}
-        for col, typ in (("reminded_at", "TEXT"), ("escalated_at", "TEXT"), ("sev_at_post", "TEXT"), ("in_digest", "INTEGER NOT NULL DEFAULT 0")):
-            if col not in pcols:  # the follow-up ladder (2026-12-08)
+        for col, typ in (("reminded_at", "TEXT"), ("escalated_at", "TEXT"), ("sev_at_post", "TEXT"), ("in_digest", "INTEGER NOT NULL DEFAULT 0"), ("prev_touch_at", "TEXT")):
+            if col not in pcols:  # the follow-up ladder
                 self.db.execute(f"ALTER TABLE pings ADD COLUMN {col} {typ}")
 
     @contextmanager

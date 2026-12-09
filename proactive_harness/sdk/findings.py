@@ -9,7 +9,8 @@ most important first, and hands it to emit(). emit() decides what becomes an eve
   * first run for a kind (no state file): only the top `first_n` become events; everything else is baselined;
   * later runs: only entities that are new to the list, or whose band got worse, up to `per_run_n` a run;
   * at most `ping_n` of the new events a run ask for a ping, the rest ask for a digest line (red always pings);
-  * anything no longer in the list is resolved (resolve_missing), and dropped from the baseline, so a return is news.
+  * anything no longer in the list is resolved (resolve_missing), and dropped from the baseline, so a return is news;
+  * a dated (event-style) finding older than watch_from() is never alerted: see Finding.dated and watch_from().
 
 The 3 lines are written here, deterministically, from the facts (what / why / do), and stored on the event in
 numbers["compose"]; the judge (sdk/judge.py) passes them to submit(), whose checks have the last word.
@@ -20,7 +21,8 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, time, timedelta, timezone
+from ..timeutil import tz_of
 
 STATE_DIR = os.environ.get("PROACTIVE_HARNESS_WATCH_STATE", os.path.join(os.getcwd(), "state"))  # emit(state_dir=) wins
 OPEN = ("pending", "queued", "posted", "snoozed", "approved", "digest", "digest_sent")
@@ -48,13 +50,18 @@ class Finding:
     line: str = ""                 # the digest form: short fact, then the agent's call
     deadline: bool = False         # a stock-out date, ETA, month-end or running spend: never expires unanswered
     remind: str = ""               # "Still open: <this>" (current numbers, the call as a question)
-    esc: str = ""                  # what the backup is told when it's passed on
+    esc: str = ""                  # what the manager is told when they're looped in ("{owner}" becomes the owner's name)
     closed: str = ""               # the one line sent if it clears on its own
     tv: dict = field(default_factory=dict)  # threshold key -> the measured value it was compared with (learning)
     action: dict | None = None     # the change a yes would run through the gateway (steps while writes are off)
+    dated: object = None           # event-style findings: when the record that triggers it happened or last changed
+                                   # (a request, an approval, a due date, a PO date, an ETA): a date, datetime or ISO
+                                   # string. Older than watch_from(): never alerted. History still feeds baselines and
+                                   # the why lines. State findings (stock cover, today's spend, freshness) leave it None.
 
     def numbers(self, decision: str) -> dict:
-        return dict(self.extra, tv=self.tv, compose={"decision": decision, "what": self.what, "why": self.why, "do": self.do,
+        d = as_dt(self.dated)
+        return dict(self.extra, tv=self.tv, **({"dated": d.isoformat()} if d else {}), compose={"decision": decision, "what": self.what, "why": self.why, "do": self.do,
                                                      "evidence": self.evidence, "steps": self.steps, "attach": self.attach,
                                                      "line": self.line, "deadline": self.deadline, "remind": self.remind,
                                                      "esc": self.esc, "closed": self.closed, "action": self.action})
@@ -86,10 +93,79 @@ def open_entities(store, kind: str) -> set[str]:
     return {r["entity"] for r in store.db.execute(q, (kind, *OPEN))}
 
 
+def as_dt(d, end_of_day: bool = False) -> datetime | None:
+    """A date, datetime or ISO string as an aware datetime. A bare date (or a naive datetime) is in the install's
+    time zone (harness.json "tz", else UTC); end_of_day for due dates."""
+    if d is None:
+        return None
+    if isinstance(d, datetime):
+        return d if d.tzinfo else d.replace(tzinfo=tz_of(None))
+    if isinstance(d, date):
+        return datetime.combine(d, time(23, 59) if end_of_day else time(0, 0), tzinfo=tz_of(None))
+    if isinstance(d, str):
+        try:
+            return as_dt(datetime.fromisoformat(d.replace("Z", "+00:00")), end_of_day)
+        except ValueError:
+            return None
+    return None
+
+
+def watch_from(cfg, now: datetime | None = None) -> datetime:
+    """Dated (event-style) findings are only alerted when dated at or after this. In order: the ledger switch
+    "watch_from" (stored at go-live by fresh_start), harness.json "watch_from" (an explicit ISO date), else now minus
+    harness.json "lookback_hours" (default 72)."""
+    now = now or datetime.now(timezone.utc)
+    v = cfg.store.switch("watch_from", "")
+    if v and as_dt(v):
+        return as_dt(v)
+    if cfg.raw.get("watch_from") and as_dt(str(cfg.raw["watch_from"])):
+        return as_dt(str(cfg.raw["watch_from"]))
+    return now - timedelta(hours=float(cfg.raw.get("lookback_hours", 72)))
+
+
+def recent(cfg, findings: list[Finding], now: datetime | None = None) -> list[Finding]:
+    """The findings that may be alerted: every state finding (no dated), and dated ones at or after watch_from."""
+    wf = watch_from(cfg, now)
+    return [f for f in findings if f.dated is None or (as_dt(f.dated) or wf) >= wf]
+
+
+def fresh_start(cfg, now: datetime | None = None, *, state_dir: str | None = None) -> dict:
+    """The go-live step for dated items: store watch_from in the ledger (harness.json "watch_from", else now minus
+    "lookback_hours"), drop every open event that came from a dated finding (and its unsent messages and timers),
+    and clear those kinds' watcher state so they baseline afresh. State items are kept."""
+    now = now or datetime.now(timezone.utc)
+    s = cfg.store
+    wf = as_dt(str(cfg.raw["watch_from"])) if cfg.raw.get("watch_from") else None
+    wf = wf or now - timedelta(hours=float(cfg.raw.get("lookback_hours", 72)))
+    s.set_switch("watch_from", wf.isoformat(), "go-live")
+    q = f"SELECT ref, kind, numbers FROM events WHERE status IN ({','.join('?' * len(OPEN))})"
+    dropped, kinds = [], set()
+    for r in s.db.execute(q, OPEN).fetchall():
+        try:
+            dated = json.loads(r["numbers"] or "{}").get("dated")
+        except ValueError:
+            dated = None
+        if not dated:
+            continue
+        s.db.execute("DELETE FROM outbox WHERE ref=? AND sent_at IS NULL", (r["ref"],))
+        s.db.execute("UPDATE timers SET done_at=? WHERE ref=? AND done_at IS NULL", (now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), r["ref"]))
+        s.db.execute("UPDATE events SET status='dropped' WHERE ref=?", (r["ref"],))
+        dropped.append(r["ref"])
+        kinds.add(r["kind"])
+    cleared = []
+    for k in sorted(kinds):
+        p = _state_path(k, state_dir)
+        if os.path.exists(p):
+            os.remove(p)
+            cleared.append(k)
+    return {"watch_from": wf.isoformat(), "dropped": len(dropped), "state_cleared": cleared}
+
+
 def emit(cfg, agent: str, kind: str, findings: list[Finding], *, first_n: int = 3, per_run_n: int = 3,
          ping_n: int = 1, state_dir: str | None = None, now: datetime | None = None, dry: bool = False) -> dict:
     """Turn one kind's full finding list into events. Returns counts and the refs touched."""
     s = cfg.store
+    findings = recent(cfg, findings, now)  # old dated items are never alerted; state findings carry no date
     st = load_state(kind, state_dir)
     seen: dict = st.get("seen", {})
     already = open_entities(s, kind)

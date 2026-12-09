@@ -67,7 +67,7 @@ How a token is found, by name, first match wins: the environment variable `PROAC
 
 | Key | Default | Meaning |
 |---|---|---|
-| `solo` | `true` when the team file has one person, else `false` | a one-person install: one person owns every kind, with no backup and no escalation. Unanswered items get a reminder (5 working hours after the message (`remind_after_hours`), or after 2 hours when urgent), a nudge (5 working hours after the reminder, or after 4 hours when urgent), one line a day in the daily summary, and close after 3 days. Intros and messages say "I'll message you when ...". `init --solo` sets it, and `init` with one person and no `--team` defaults to it. See [how-it-works.md](how-it-works.md). |
+| `solo` | `true` when the team file has one person, else `false` | a one-person install: one person owns every kind, with no manager and no escalation. Unanswered items get the team timing (3 reminders: 5 working hours after the message, the next working-day start, 5 working hours after that; urgent ones every 2 hours), then one nudge in place of the manager step (after 1 reminder when urgent), one line a day in the daily summary, and close 3 days after the message. Intros and messages say "I'll message you when ...". `init --solo` sets it, and `init` with one person and no `--team` defaults to it. See [how-it-works.md](how-it-works.md). |
 | `shadow_to` | | test mode: every message goes only to this chat id, labelled. Remove it (or set it to `null`) to go live. See [shadow-mode.md](shadow-mode.md). |
 | `tech_owners` | `[]` | people who may be asked to fix technical faults. A kind starting `dev.`, a finding with `extra: {"tech": true}`, or a message whose "Do" line names a job, sync, token, API, script and similar goes only to these people. |
 | `dm_fallback_to` | `team.json` `escalate_to` | who gets a message that could not be delivered as a DM (HTTP 400, 403 or 404), with a note saying why |
@@ -153,11 +153,13 @@ The same object can live in `team.md` inside a fenced block that starts with ` `
 {
   "people": [
     {"name": "Mina", "chat_id": "U0000000002", "tz": "America/New_York", "working_hours": "09:00-19:00",
-     "working_days": "mon-sat", "quiet_hours": "22:00-08:00", "daily_cap": 4, "backup": "Sam",
-     "approves": {"meta.*": {}, "google_ads.*": {"max_change_pct": 20}}}
+     "working_days": "mon-sat", "quiet_hours": "22:00-08:00", "daily_cap": 4, "manager": "Sam",
+     "short": {"marketing": "ads"}, "approves": {"meta.*": {}, "google_ads.*": {"max_change_pct": 20}}}
   ],
   "kinds": {
-    "ads.*": {"agent": "marketing", "owner": "Mina", "backup": "Sam", "area": "Meta and Google ad spend", "readers": ["Ravi"]}
+    "ads.*": {"agent": "marketing", "owner": "Mina", "area": "Meta and Google ad spend", "readers": ["Ravi"]},
+    "ads.creator_ship_pending": {"agent": "marketing", "owner": "Mina", "area": "creator shipments",
+                                 "escalate_after_reminders": 1, "escalate_also": ["Ravi"]}
   },
   "escalate_to": "Sam",
   "unanswered_red_hours": 2
@@ -175,10 +177,11 @@ The same object can live in `team.md` inside a fenced block that starts with ` `
 | `working_days` | `mon-sat` | for example `mon-fri` |
 | `quiet_hours` | `22:00-08:00` | pings wait until these end (unless red and `red_in_quiet_hours`) |
 | `daily_cap` | `3` | pings a day; past it, non-red items go to the digest |
-| `backup` | `escalate_to` | who gets an item this person does not pick up |
+| `manager` | none | the person looped in when this person's item is still unanswered (and still open) after the reminders. Must be a name in `people`. None: escalation stops at this person; their unanswered items stay in their own daily summary, one line a day, until they close. A manager is also served by the agents of their reports' kinds (one intro each), and may approve in place of an action row's approver they manage. Not used in a one-person install. |
+| `short` | | `{"<agent>": "plain words"}`: how this person's area is named to their manager in that agent's intro ("If Mina (ads) hasn't picked something up, I'll loop you in."). Without it, the kinds rows' `area` words are used. |
 | `approves` | `{}` | action types this person may approve, with optional terms: `{"meta.*": {}, "*": {}}`. Terms may carry `max_change_pct` and `max_amount`, used when the action row does not set them. |
 | `red_in_quiet_hours` | `false` | red pings go out during quiet hours |
-| `intro` | | `{"<agent>": "text"}` replaces the first line of this person's intro from that agent |
+| `intro` | | `{"<agent>": "text"}` replaces the own-area part of this person's intro from that agent (a manager's "I'll loop you in" line and the sign-off are still added) |
 
 ### kinds
 
@@ -188,13 +191,16 @@ Maps a finding's kind to its agent and owner. A kind not listed falls to the lon
 |---|---|
 | `agent` | required: which agent sends it |
 | `owner` | required: the one person it goes to |
-| `backup` | this kind's backup, ahead of the owner's own backup |
+| `escalate_after_reminders` | how many unanswered reminders before the owner's manager is looped in, for this kind (overrides the `harness.json` value, default 3). For example `1` for something that can't wait two days. |
+| `escalate_also` | `["Name", ...]`: people to tell as well when it reaches the manager step. With `team_channel_id` set in `harness.json`, the manager step becomes ONE post in the team channel tagging the manager and these people, and the owner gets "I've looped in A and B." Each name must be in `people`. |
 | `area` | plain words for intros ("Meta and Google ad spend") |
 | `readers` | people who get new items of this kind in their digest, "for your information" |
 
-`escalate_to` is the last backup. `unanswered_red_hours` (default 2) is when an unanswered red ping gets its reminder; it goes to the backup at twice that.
+`escalate_to` gets a message that could not be delivered when `dm_fallback_to` is not set, and hears about broken watchers when neither `tech_owners` nor `dm_fallback_to` names someone; it plays no part in the reminder ladder. `unanswered_red_hours` (default 2) is the clock gap between reminders on an urgent (red) item; its manager is looped in after 1 unanswered reminder.
 
-For a one-person install (`"solo": true` in `harness.json`), the file has one person, every kinds row names them as `owner`, and there is no `backup` or `escalate_to`:
+A team member's ladder, in their working hours: reminder 1 at `remind_after_hours` (5) working hours after the ping; reminder 2 at the next working-day start (or 5 working hours after reminder 1 if that was the day's first touch); reminder 3 five working hours after that; then the manager. Never two touches within an hour, never in quiet hours. See [how-it-works.md](how-it-works.md#the-follow-up-sequence).
+
+For a one-person install (`"solo": true` in `harness.json`), the file has one person, every kinds row names them as `owner`, and there is no `manager` or `escalate_to`:
 
 ```json
 {
@@ -204,7 +210,7 @@ For a one-person install (`"solo": true` in `harness.json`), the file has one pe
 }
 ```
 
-The team file is validated on load: every `chat_id` present, every owner, backup and `escalate_to` a known person, every kinds row with an agent.
+The team file is validated on load: every `chat_id` present, every owner, `manager`, `escalate_also` name and `escalate_to` a known person, every kinds row with an agent.
 
 ## thresholds.json
 
@@ -313,7 +319,11 @@ PROACTIVE_HARNESS_HTTP_TOKEN=
 | `health_fail_after` | `3` | failures, timeouts or `Stale` results in a row before the tech owner hears about a watcher once |
 | `heartbeat_url` | | a dead-man URL pinged every serve tick (healthchecks.io style) |
 | `heartbeat_url_env` | | the NAME of a secret that holds that URL, if you'd rather not put it in the config |
-| `remind_after_hours` | `5` | working hours from an unanswered ping to its reminder, and from the reminder to the backup (or the solo nudge); past the end of a working day it carries to the next working start, never into quiet hours. Urgent items keep 2h and 4h (`unanswered_red_hours`). |
+| `remind_after_hours` | `5` | working hours from an unanswered ping to reminder 1, and between touches made on different days; a touch made the same day as the one before it waits for the next working-day start. Past the end of a working day it carries to the next working start, never into quiet hours. Urgent items run on the clock every `unanswered_red_hours` (2) instead. |
+| `escalate_after_reminders` | `3` | unanswered reminders before the owner's manager is looped in (the solo nudge in a one-person install). A kinds row can set its own. Urgent items: 1. |
+| `team_channel_id` | | the team channel for posts that involve several people, including an `escalate_also` escalation; `team_channel_name` is how shadow labels name it |
+| `lookback_hours` | `72` | dated findings (a request, an approval, a due date, a PO date, an ETA) older than this are never alerted; see [watchers.md](watchers.md#dated-findings-and-the-lookback) |
+| `watch_from` | | an explicit ISO date or datetime (`"2026-12-01"`, `"2026-12-01T00:00:00+05:30"`) to use instead of `lookback_hours`. At go-live, `proactive-harness go-live` stores it (or now minus `lookback_hours`) in the ledger, and that stored value wins from then on. |
 | `max_per_person_per_tick` | `2` | at most this many messages to one person per tick; the rest wait their turn, in order (urgent reminders are exempt) |
 
 A watcher entry can also carry `"label"` (how health messages name it, e.g. "Shop stock check") and `"timeout"` in seconds (default 300). See [how-it-works.md](how-it-works.md).

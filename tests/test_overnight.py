@@ -1,5 +1,5 @@
 """Watching never stops; messaging respects people (2026-12-09). Findings made at night: urgent goes now (and to
-the backup if unanswered, on the clock), minor waits for the owner's working start, and anything that clears
+the manager after one unanswered reminder, on the clock), minor waits for the owner's working start, and anything that clears
 before then is never sent. Writes stay inside their hours."""
 import os
 import sys
@@ -37,7 +37,7 @@ class Overnight(unittest.TestCase):
     def idf(self):
         return "discord_id" if "discord_id" in self.owner else "chat_id"
 
-    def test_spend_spike_at_2am_is_sent_now_and_the_backup_hears_if_unanswered(self):
+    def test_spend_spike_at_2am_is_sent_now_and_the_manager_hears_if_unanswered(self):
         ref = self.ev("amazon:spend:urgent", "red", through=True)
         r = submit(self.cfg, ref=ref, decision="ping", what="Amazon ad spend is on pace for ₹92,000 today, past the urgent line.",
                    why="₹18,400 spent by 02:00.", do="Cut the fastest campaigns' budgets 20%", now=self.two_am)

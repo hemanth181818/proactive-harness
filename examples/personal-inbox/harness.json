@@ -1,6 +1,6 @@
 {
  "solo": true,
- "_solo_note": "One person, no backup and no escalation. An unanswered item with a deadline, or an urgent one, gets a reminder, a nudge, one line a day in the daily summary, then closes after 3 days. Other items get one summary line and expire after 3 days.",
+ "_solo_note": "One person, no manager and no escalation. An unanswered item with a deadline, or an urgent one, gets up to 3 reminders, then one nudge in place of a manager, then one line a day in the daily summary, then closes after 3 days. Other items get one summary line and expire after 3 days.",
  "db": "ledger.db",
  "team": "team.json",
  "thresholds": "thresholds.json",

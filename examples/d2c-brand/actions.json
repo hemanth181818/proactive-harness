@@ -394,7 +394,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "meta.adset.bid_cap": {
   "system": "meta",
@@ -408,7 +408,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "meta.adset.pause": {
   "system": "meta",
@@ -421,7 +421,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "meta.adset.enable": {
   "system": "meta",
@@ -435,7 +435,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "meta.ad.pause": {
   "system": "meta",
@@ -448,7 +448,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "meta.ad.enable": {
   "system": "meta",
@@ -462,7 +462,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "google_ads.campaign.budget": {
   "system": "google_ads",
@@ -477,7 +477,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "google_ads.adgroup.cpc_bid": {
   "system": "google_ads",
@@ -491,7 +491,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "google_ads.campaign.pause": {
   "system": "google_ads",
@@ -504,7 +504,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "google_ads.campaign.enable": {
   "system": "google_ads",
@@ -518,7 +518,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "google_ads.adgroup.pause": {
   "system": "google_ads",
@@ -531,7 +531,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "google_ads.adgroup.enable": {
   "system": "google_ads",
@@ -545,7 +545,7 @@
    "Ravi"
   ],
   "escalate_to": "Owen",
-  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi (her manager) can approve in her place, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
  },
  "amazon_ads.campaign.bids": {
   "system": "amazon_ads",

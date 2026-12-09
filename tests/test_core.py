@@ -25,9 +25,9 @@ A_ID, B_ID, H_ID, X_ID = "111111111111111111", "222222222222222222", "3333333333
 TEAM = {
     "people": [
         {"name": "Asha", "discord_id": A_ID, "tz": "+05:30", "working_hours": "10:00-19:00", "working_days": "mon-sat",
-         "quiet_hours": "22:00-08:00", "daily_cap": 3, "backup": "Tara",
+         "quiet_hours": "22:00-08:00", "daily_cap": 3, "manager": "Tara",
          "approves": {"meta.adset.budget": {"max_change_pct": 20}, "meta.ad.pause": {}}},
-        {"name": "Bala", "discord_id": B_ID, "tz": "+05:30", "backup": "Tara", "approves": {"supply.po.draft": {}}},
+        {"name": "Bala", "discord_id": B_ID, "tz": "+05:30", "manager": "Tara", "approves": {"supply.po.draft": {}}},
         {"name": "Tara", "discord_id": H_ID, "tz": "+05:30", "approves": {"*": {}, "finance.payment": {"max_amount": 50000}}},
     ],
     "kinds": {
@@ -279,7 +279,8 @@ class Flow(unittest.TestCase):
         self.assertTrue(self.d.posted[-1][1].startswith(f"<@{A_ID}> Worse since you snoozed: roas 1.9 → 1.6"))
         self.d.say(tid, A_ID, "later 2h")
         process_threads(self.cfg, "marketing", self.d, None, n + timedelta(hours=4, minutes=5))
-        self.assertIn(f"<@{H_ID}>", self.d.posted[-1][1])  # second later on red → backup
+        self.assertIn(f"<@{H_ID}>", self.d.posted[-1][1])  # second later on red → manager
+        self.assertEqual(self.d.posted[-1][1], f"<@{H_ID}> This one is red and Asha has snoozed it twice. Can you take it or nudge Asha?")
 
     def test_quiet_hours_and_cap_and_mute(self):
         s = self.cfg.store

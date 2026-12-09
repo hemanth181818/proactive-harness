@@ -28,7 +28,7 @@ It writes `./proactive-harness/`:
 | File | What it is |
 |---|---|
 | `harness.json` | chat platform, agents, shadow mode, paths, watchers, sources |
-| `team.json` | people (chat id, hours, backup, what they approve) and who owns each kind of finding; one person and no backup with `--solo` |
+| `team.json` | people (chat id, hours, manager, what they approve) and who owns each kind of finding; one person and no manager with `--solo` |
 | `thresholds.json` | the lines watchers ping on, each "proposed" until its owner confirms it |
 | `actions.json` | what the gateway may change, every row `via: steps` |
 | `secrets.env` | token names with empty values, mode 0600 |
@@ -37,7 +37,7 @@ It writes `./proactive-harness/`:
 
 Non-interactive, for a team: `proactive-harness init --team --yes --chat slack --owner Sam --owner-id U0000000001 --agent ops --tz America/New_York --currency '$'`. Existing files are kept unless you pass `--force`.
 
-Just you: use `--solo` instead of `--team` (for example `--solo --chat telegram --owner Sam --owner-id 300000001 --agent assistant`). `harness.json` gets `"solo": true`: you own everything, with no backup and no escalation. Solo is also the default when `init` is given only one person and no `--team`. See [agents-personal.md](agents-personal.md) to plug in your own assistant.
+Just you: use `--solo` instead of `--team` (for example `--solo --chat telegram --owner Sam --owner-id 300000001 --agent assistant`). `harness.json` gets `"solo": true`: you own everything, with no manager and no escalation. Solo is also the default when `init` is given only one person and no `--team`. See [agents-personal.md](agents-personal.md) to plug in your own assistant.
 
 Pass `--owner-id`. Without it, `shadow_to` is written as `null`, the install is not in shadow mode, and `init` says so.
 
@@ -74,6 +74,7 @@ One process: watchers run on their schedules, and every minute each agent ticks 
 | `proactive-harness watch --dry` | run every watcher now and print what would be sent; nothing is recorded |
 | `proactive-harness status` | the writes switch, shadow mode, event counts, messages waiting |
 | `proactive-harness serve --once` | one pass of watchers and ticks, then exit |
+| `proactive-harness go-live` | at go-live: fix `watch_from` and drop open items about old dated records (see [going-live.md](going-live.md)) |
 | `proactive-harness switch writes on` | open the global writes lock (see [gateway.md](gateway.md)) |
 | `proactive-harness kill all` | stop every ping and write; `kill all --on` turns them back on |
 | `proactive-harness version` | the version |

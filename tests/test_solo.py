@@ -46,11 +46,11 @@ def solo_install(**person):
 
 
 class Solo(unittest.TestCase):
-    def test_init_is_solo_by_default_with_no_backup(self):
+    def test_init_is_solo_by_default_with_no_manager(self):
         d, cfg = solo_install()
         self.assertTrue(cfg.solo)
         with open(os.path.join(d, "team.json")) as f:
-            self.assertNotIn("backup", json.load(f)["people"][0])
+            self.assertNotIn("manager", json.load(f)["people"][0])
         self.assertEqual(cfg.team.owner_of("bills.due_soon")[1]["name"], "Sam")  # every kind is Sam's
         d2 = tempfile.mkdtemp()
         write_install(d2, owner="Sam", owner_id="U1", solo=False)
@@ -69,7 +69,7 @@ class Solo(unittest.TestCase):
         ref = cfg.store.add_event(cfg.team, seen_by="me", kind="tech.stale_data", entity="x", severity="amber", band="x", summary="s")["ref"]
         self.assertIsNone(not_actionable(cfg, cfg.store.event(ref), "Check the sync job", "", datetime(2026, 12, 9, 10, tzinfo=UTC)))
 
-    def test_reminder_then_nudge_five_working_hours_apart_then_summary_then_close(self):
+    def test_three_reminders_then_the_nudge_in_place_of_a_manager_then_close(self):
         d, cfg = solo_install()
         s, ch = cfg.store, Chat()
         t0 = datetime(2026, 12, 7, 15, 0, tzinfo=UTC)  # Monday 15:00
@@ -77,14 +77,16 @@ class Solo(unittest.TestCase):
                           numbers={"compose": {"deadline": True}}, now=t0)["ref"]
         submit(cfg, ref=ref, decision="ping", what="Your power bill of $84 is due Thursday.", why="It isn't paid yet.", do="Pay it today", now=t0)
         post_tick(cfg, "me", ch, t0)
-        # 5 working hours after Mon 15:00 (day ends 18:00): Tue 11:00; the nudge 5 working hours later: Tue 16:00
-        for when in (t0 + timedelta(hours=19, minutes=59), t0 + timedelta(hours=20), t0 + timedelta(hours=25)):
+        # R1 5 working hours after Mon 15:00 (day ends 18:00): Tue 11:00; R2 5 working hours later: Tue 16:00;
+        # R3 at the next working-day start: Wed 09:00; the nudge 5 working hours later: Wed 14:00
+        h = timedelta(hours=1)
+        for when in (t0 + 19.98 * h, t0 + 20 * h, t0 + 25 * h, t0 + 42 * h, t0 + 46.98 * h, t0 + 47 * h):
             due_tick(cfg, "me", when)
             post_tick(cfg, "me", ch, when)
         texts = [t for _, t in ch.sent]
-        self.assertEqual(len(texts), 3, texts)                                           # nothing at 10:59
-        self.assertTrue(texts[1].startswith("Still open:"), texts)                    # Tue 11:00: the reminder
-        self.assertTrue(texts[2].startswith("Still waiting on this: "), texts)        # Tue 16:00: the nudge
+        self.assertEqual(len(texts), 5, texts)                                           # nothing at 10:59 or 13:59
+        self.assertTrue(all(t.startswith("Still open:") for t in texts[1:4]), texts)  # the three reminders
+        self.assertTrue(texts[4].startswith("Still waiting on this: "), texts)        # Wed 14:00: the nudge
         self.assertNotIn("hasn't picked this up", " ".join(texts))                    # nobody else is ever asked
         self.assertEqual({u for u, _ in ch.sent}, {"U1"})
         due_tick(cfg, "me", t0 + timedelta(days=3, hours=1))
@@ -133,11 +135,11 @@ class SoloEveryItem(unittest.TestCase):
         submit(cfg, ref=ref, decision="ping", what="The desk lamp you watch is $38, under your $40 line.", why="It was $52 last week.",
                do="Buy it today?", now=t0)
         post_tick(cfg, "me", ch, t0)
-        for when in (t0 + timedelta(hours=20), t0 + timedelta(hours=25)):
+        for when in (t0 + timedelta(hours=20), t0 + timedelta(hours=25), t0 + timedelta(hours=42), t0 + timedelta(hours=47)):
             due_tick(cfg, "me", when)
             post_tick(cfg, "me", ch, when)
         texts = [t for _, t in ch.sent]
-        self.assertTrue(texts[1].startswith("Still open:") and texts[2].startswith("Still waiting on this: "), texts)
+        self.assertTrue(all(t.startswith("Still open:") for t in texts[1:4]) and texts[4].startswith("Still waiting on this: "), texts)
         due_tick(cfg, "me", t0 + timedelta(days=3, hours=1))
         self.assertEqual(s.event(ref)["status"], "expired")
 
