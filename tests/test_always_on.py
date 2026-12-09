@@ -158,8 +158,8 @@ class CatchUp(unittest.TestCase):
         due_tick(cfg, "ops", t0 + timedelta(hours=5))  # the service was down from 10:00 to 14:00
         post_tick(cfg, "ops", c, t0 + timedelta(hours=5))
         self.assertEqual(len(c.sent), 1, c.sent)
-        self.assertTrue(c.sent[0].endswith("While I was offline, these came due:\n1. Still open: Export 0 hasn't updated since 06:00.\n"
-                                           "2. Still open: Export 1 hasn't updated since 06:00.\n3. Still open: Export 2 hasn't updated since 06:00."), c.sent[0])
+        self.assertTrue(c.sent[0].endswith("While I was offline, these came due:\nExport 0 hasn't updated since 06:00.\n"
+                                           "Export 1 hasn't updated since 06:00.\nExport 2 hasn't updated since 06:00."), c.sent[0])  # clean: no numbers or labels
 
 
 if __name__ == "__main__":

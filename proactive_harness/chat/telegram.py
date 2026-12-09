@@ -38,6 +38,8 @@ class Telegram:
     def post(self, channel_id: str, text: str, mentions: bool = True, attach: dict | None = None, reply_to: str | None = None) -> str:
         ch, thread = (str(channel_id).split(":", 1) + [None])[:2] if ":" in str(channel_id) else (str(channel_id), None)
         text = names_for_tags(text, self.names)
+        if isinstance(attach, list):  # one photo per message here: the first item's
+            attach = attach[0] if attach else None
         body = {"chat_id": ch}
         if reply_to or thread:
             body["reply_parameters"] = {"message_id": int(reply_to or thread), "allow_sending_without_reply": True}

@@ -110,9 +110,16 @@ class Discord:
         if reply_to:  # a follow-up shows as a reply to the original ping
             body["message_reference"] = {"message_id": str(reply_to), "fail_if_not_exists": False}
         files = None
-        if attach:
-            e, files = self._embed(attach)
-            body["embeds"] = [e]
+        if attach:  # one item, or several (a summary of 2-3 ads): one embed each, each with its own image
+            embeds, files = [], []
+            for i, a in enumerate((attach if isinstance(attach, list) else [attach])[:10]):
+                e, fs = self._embed(a)
+                for name, blob, mime in fs:
+                    name = name.replace("item.", f"item{i}.")
+                    e["image"] = {"url": f"attachment://{name}"}
+                    files.append((name, blob, mime))
+                embeds.append(e)
+            body["embeds"] = embeds
             if files:
                 body["attachments"] = [{"id": i, "filename": f[0]} for i, f in enumerate(files)]
         msg = self._call("POST", f"/channels/{channel_id}/messages", body, files=files or None)

@@ -73,8 +73,12 @@ class Init(unittest.TestCase):
         calls = []
         hermes.connect(self.cfg_path, "ops", home=home, run=lambda cmd, **k: calls.append(cmd) or type("R", (), {"returncode": 0})(), out=lambda *_: None)
         skill = os.path.join(home, "profiles", "ops", "skills", "proactive-harness", "SKILL.md")
-        self.assertIn("[SILENT]", open(skill).read())
-        self.assertEqual(json.load(open(self.cfg_path))["agents"]["ops"]["env_file"], os.path.join(home, "profiles", "ops", ".env"))
+        body = open(skill).read()
+        self.assertIn("`context`", body)                 # the agent answers, with the harness's facts
+        self.assertNotIn("[SILENT]", body)               # nothing tells the agent to stay quiet
+        c = json.load(open(self.cfg_path))
+        self.assertEqual(c["agents"]["ops"]["env_file"], os.path.join(home, "profiles", "ops", ".env"))
+        self.assertEqual(c["read_replies"], "agent")
 
 
 class Misc(unittest.TestCase):

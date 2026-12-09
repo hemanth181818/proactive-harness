@@ -3,7 +3,7 @@
     proactive-harness mcp --agent marketing [--config path/to/harness.json]
 
 Register it in your agent the way it registers MCP servers (docs/agents-any.md); `proactive-harness connect hermes`
-does it for Hermes profiles. Tools: pending_events, event, add_event, submit, propose_action, claim_dm, dm_reply,
+does it for Hermes profiles. Tools: pending_events, event, add_event, submit, propose_action, context, update, act,
 recent_pings, team, is_harness_message, my_rules, and the interview tools. Every tool is scoped to the agent this server was started for: an agent
 can't submit for another agent's event.
 """
@@ -74,21 +74,31 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"watch_id": {"type": "integer"}}, "required": ["watch_id"]}},
     {"name": "list_watches", "description": "Active watches (default layer + personal) for one person or all; watchers evaluate personal ones and post events with kind watch.<id>.",
      "inputSchema": {"type": "object", "properties": {"person": {"type": "string"}}}},
-    {"name": "claim_dm", "description": (
-        "Call this FIRST for every direct message from a teammate (not an @mention question to you). text = their message; "
-        "user_id = their chat id, if you have it. One responder per message: if it returns handled: true, the harness has "
-        "already answered: reply with exactly [SILENT] and do nothing else (no other tools, no investigation, no commands). "
-        "If handled: false, answer normally.")
-     , "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}, "user_id": {"type": "string"}}, "additionalProperties": False}},
-    {"name": "dm_reply", "description": (
-        "DM delivery only: when a teammate replies to your DM and the message looks like a ping reply (go, later, why, stop, done, undo, a ref like F17), "
-        "call this with their team.md name. Send exactly the returned `say`. If `say` is null, answer them normally.")
-     , "inputSchema": {"type": "object", "properties": {"person": {"type": "string"}}, "required": ["person"]}},
+    {"name": "context", "description": (
+        "Everything the harness knows that's relevant to this teammate: what it messaged them lately, and each open item with its "
+        "numbers, why it fired, the proposed change, who or what created it, whether anything was changed (with times), the "
+        "follow-up state and the alert lines in use. person: their team.md name or chat id; or message_id: the id of the "
+        "message you're answering. Use it whenever someone writes to you about an alert, reminder or summary, or anything near it.")
+     , "inputSchema": {"type": "object", "properties": {"person": {"type": "string"}, "message_id": {"type": "string"}}, "additionalProperties": False}},
+    {"name": "update", "description": (
+        "Record what the teammate said or decided about one of their items, in your own words for kind: e.g. acknowledged, "
+        "snooze (with until, like '2h' or 'tomorrow 10am'), dismissed, done, line (key and value, to change their alert line), "
+        "or anything else as a note. Returns what changed.")
+     , "inputSchema": {"type": "object", "properties": {
+         "ref": {"type": "string"}, "kind": {"type": "string"}, "person": {"type": "string"}, "message_id": {"type": "string"},
+         "until": {"type": "string"}, "value": {"type": "number"}, "key": {"type": "string"}, "note": {"type": "string"}}, "required": ["ref", "kind"]}},
+    {"name": "act", "description": (
+        "Run (or undo) an item's proposed change after the teammate's clear yes, through the harness's action gateway, which "
+        "enforces the limits, approvers, hours, read-back, audit and undo. change: a different size in plain words ('10%', 'to 6'). "
+        "validate_only: check whether it would be allowed and show exactly what it would do, without running it.")
+     , "inputSchema": {"type": "object", "properties": {
+         "ref": {"type": "string"}, "person": {"type": "string"}, "message_id": {"type": "string"}, "change": {"type": "string"},
+         "undo": {"type": "boolean"}, "validate_only": {"type": "boolean"}}, "required": ["ref"]}},
     {"name": "recent_pings", "description": "Your 30 most recent pings with status, to find the item someone is talking about.",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
     {"name": "team", "description": "The team as data: people, what they own, who approves what.",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
-    {"name": "is_harness_message", "description": "Is the message someone replied to one the harness sent (a 3-line ping, follow-up, summary, intro or list of lines)? Pass the quoted text. If true, the harness answers that reply itself: say nothing. If false, answer normally.",
+    {"name": "is_harness_message", "description": "Is the message someone replied to one the harness sent (an alert, follow-up, summary, intro or list of lines)? Pass the quoted text or its message id. If true, call context to see the item they mean, then answer them.",
      "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}, "message_id": {"type": "string"}}, "additionalProperties": False}},
     {"name": "my_rules", "description": "What the harness has learned for a person (numbered; they reply forget N to undo). Send the returned say.",
      "inputSchema": {"type": "object", "properties": {"person": {"type": "string"}}, "required": ["person"], "additionalProperties": False}},
@@ -132,18 +142,26 @@ def call(cfg: Config, agent: str, name: str, args: dict):
         if name == "stop_watch":
             return {"say": I.stop_watch(s, agent=agent, person=person, name_or_text=args["what"])}
         return I.list_watches(s, agent=agent, person=person)
-    if name == "dm_reply":
-        from proactive_harness.ops import dm_reply
-        # Never live writes from inside the agent's process (it runs as the Hermes user): a "go" in a DM hands over
-        # steps. DM-only agents (finance) have no local write actions. Shadow mode: cfg.chat() can only read the
-        # shadow user's DM.
-        return dm_reply(cfg, agent, args["person"], cfg.chat(agent), {})
-    if name == "claim_dm":
-        from proactive_harness.ops import claim_dm
-        if cfg.shadow_to:
-            return {"handled": False, "why": "shadow mode: the harness answers the shadow DM itself"}
-        # as with dm_reply: never live writes from inside the agent's process; a "go" here hands over steps
-        return claim_dm(cfg, agent, cfg.chat(agent), text=args.get("text", ""), user_id=str(args.get("user_id") or ""), adapters={})
+    if name in ("context", "update", "act"):
+        from proactive_harness import agent_tools as AT
+        chat = None
+        try:
+            chat = cfg.chat(agent)
+        except Exception:
+            pass
+        p = AT.person_for(cfg, agent, chat, person=str(args.get("person") or ""), message_id=str(args.get("message_id") or ""))
+        if p is None:
+            return {"error": "couldn't tell who this is: pass person (their team.md name or chat id) or the message_id you're answering"}
+        if name == "context":
+            return AT.context(cfg, agent, p)
+        ref = str(args["ref"]).upper()
+        if name == "update":
+            return AT.update(cfg, agent, p, ref, args["kind"], until=args.get("until", ""), value=args.get("value"),
+                             key=args.get("key", ""), note=args.get("note", ""))
+        # the gateway decides what may run (writes switch, approvers, limits, read-back, audit, undo, stop all)
+        live = cfg.store.switch("writes", "off") == "on" and not args.get("validate_only")
+        return AT.act(cfg, agent, p, ref, change=args.get("change", ""), undo=bool(args.get("undo")),
+                      validate_only=bool(args.get("validate_only")), adapters=cfg.adapters() if live else {})
     if name == "propose_action":
         return propose(cfg, agent, args)
     if name == "recent_pings":

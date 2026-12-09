@@ -21,7 +21,7 @@
 
 - The MCP server and the HTTP API are scoped to one agent per call. An agent cannot submit for another agent's event.
 - An agent never sends messages through the harness directly. It submits parts, and the composer checks them.
-- A yes relayed by an agent (`dm_reply` over MCP or HTTP) never runs a write. Writes run only when the harness reads the reply itself, the `writes` switch is on, and the action's row is `via: local`.
+- A change an agent runs with `act` (MCP or HTTP) goes through the same gateway as everything else: it runs only when the `writes` switch is on, the action's row is `via: local`, the person is an approver within the limits, and it is read back, audited and undoable. `validate_only` checks without running.
 - `propose_action` only queues a preview for a named approver.
 
 ## Data access

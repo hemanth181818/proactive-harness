@@ -210,7 +210,7 @@ class PingFlow(Base):
         d = DMDiscord()
         post_tick(self.cfg, "marketing", d, NOON)
         ping = [t for ch, t, *_ in d.sent if ch == "DM" + RAVI][-1]
-        self.assertTrue(ping.endswith("Do: Cut its bids 20% (₹8.00 → ₹6.40)."))
+        self.assertTrue(ping.endswith("\nCut its bids 20% (₹8.00 → ₹6.40)."), ping)  # clean: no "Do:" label
         d.say("DM" + RAVI, RAVI, "haan kar do")
         out = dm_reply(self.cfg, "marketing", "Ravi", d, {"amazon_ads": self.amz}, NOON + timedelta(minutes=2))["say"]
         self.assertEqual(out, f"Done: bids ₹8.00 → ₹6.40 on {NAME}. Reply undo to revert.")

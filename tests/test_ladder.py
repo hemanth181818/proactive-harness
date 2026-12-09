@@ -75,12 +75,12 @@ class Ladder(unittest.TestCase):
         self.assertEqual(self.tick(at(9, 10, 5)), [])                    # Wed 10:05: not yet
         out = self.tick(at(9, 12))                                      # R1: 5 working hours after Tue 16:30 = Wed 12:00
         self.assertEqual([(o[0], o[1], o[4]) for o in out], [("DM" + ASHA,
-            "From yesterday 4:30 pm: Product Tripod Y with Phone Clamp order. Cover is now 11 days, runs out Sat 19 Dec. Order 10,873?", mid)])
+            "Product Tripod Y with Phone Clamp order. Cover is now 11 days, runs out Sat 19 Dec. Order 10,873?", mid)])
         C.check(out[0][1], max_lines=1)
         self.assertEqual(self.tick(at(9, 16)), [])                      # nothing more yet
         out = self.tick(at(9, 17))                                      # R2: R1 was the day's first touch, so +5 working hours
         self.assertEqual([(o[0], o[4]) for o in out], [("DM" + ASHA, mid)])
-        self.assertTrue(out[0][1].startswith("From yesterday 4:30 pm: Product Tripod Y"), out[0][1])
+        self.assertTrue(out[0][1].startswith("Product Tripod Y"), out[0][1])
         self.assertEqual(self.tick(at(9, 18)), [])                      # never twice in a day after that
         out = self.tick(at(10, 10, 1))                                  # R3: the next working-day start (10:00)
         self.assertEqual([(o[0], o[4]) for o in out], [("DM" + ASHA, mid)])
@@ -94,7 +94,7 @@ class Ladder(unittest.TestCase):
         out = self.tick(at(11, 10, 1))                                  # Fri: one digest line each, no more DMs
         self.assertEqual(sorted(o[0] for o in out), sorted(["DM" + OWEN, "DM" + ASHA]))
         for o in out:
-            self.assertTrue(o[1].endswith("\n1. From Tue 8 Dec, 4:30 pm: Product Tripod Y with Phone Clamp order. Cover is now 11 days, runs out Sat 19 Dec. Order 10,873?"), o[1])
+            self.assertTrue(o[1].endswith("> Product Tripod Y with Phone Clamp order. Cover is now 11 days, runs out Sat 19 Dec. Order 10,873?"), o[1])  # clean
         self.assertEqual(self.tick(at(11, 15)), [])
         r = self.run_watch(None, at(11, 16), date(2026, 12, 11))        # a PO / incoming appeared: it clears
         self.assertEqual(r["closed"], 2)
@@ -135,7 +135,7 @@ class Ladder(unittest.TestCase):
         self.assertEqual(self.cfg.store.ping(ref)["escalated"], 1)
         out = self.tick(at(11, 10, 1))                                  # one line a day in her own summary only
         self.assertEqual([o[0] for o in out], ["DM" + ASHA])
-        self.assertIn("1. From Tue 8 Dec, 4:30 pm: Product Tripod Y", out[0][1])
+        self.assertIn("> Product Tripod Y", out[0][1])  # clean: no numbering or time label
 
     def test_turning_red_escalates_at_once_without_a_changed_ping(self):
         ref, _ = self.first_ping()
@@ -154,7 +154,7 @@ class Ladder(unittest.TestCase):
         self.run_watch(900, at(9, 10, 5), date(2026, 12, 9))            # red before reminder 1 was due
         out = self.tick(at(9, 10, 5))
         self.assertEqual([o[0] for o in out], ["DM" + ASHA])
-        self.assertTrue(out[0][1].startswith("From yesterday 4:30 pm, red: Product Tripod Y"), out[0][1])
+        self.assertTrue(out[0][1].startswith("Product Tripod Y"), out[0][1])
         self.assertEqual(self.tick(at(9, 12)), [])                      # on the clock: 2 hours, not yet
         out = self.tick(at(9, 12, 6))
         self.assertEqual([o[0] for o in out], ["DM" + OWEN, "DM" + ASHA])
@@ -178,12 +178,13 @@ class NoDeadline(unittest.TestCase):
         self.assertTrue(submit(cfg, ref=ref, decision="ping", what="Cooler A catch all campaign earns 27.4x ROAS.", why="46 orders.",
                                do="Raise its bids 20%", line="Cooler A catch all campaign: 27.4x ROAS. Raise bids 20%.", now=n)["ok"])
         post_tick(cfg, "marketing", d, n)
+        k = len(d.sent)
         for when in (at(9, 9, 31), at(10, 9, 31)):
             due_tick(cfg, "marketing", when)
             digest_tick(cfg, "marketing", when)
             post_tick(cfg, "marketing", d, when)
-        digests = [s[1] for s in d.sent if "small thing" in s[1]]
-        self.assertEqual(digests, ["<@100000000000000003> Thu 10 Dec, 1 small thing:\n1. From Tue 8 Dec, 12:00 pm: Cooler A catch all campaign: 27.4x ROAS. Raise bids 20%."])
+        digests = [s[1] for s in d.sent[k:]]  # one clean line, no header, numbering or stacked time label
+        self.assertEqual(digests, ["<@100000000000000003> Cooler A catch all campaign: 27.4x ROAS. Raise bids 20%."])
         due_tick(cfg, "marketing", at(11, 12, 5))
         self.assertEqual(cfg.store.event(ref)["status"], "expired")
         self.assertEqual([r[0] for r in cfg.store.db.execute("SELECT reaction FROM reactions WHERE ref=?", (ref,))], ["no_reply"])

@@ -76,9 +76,9 @@ proactive-harness --config ./ops/harness.json serve             # or: service in
 proactive-harness --config ./ops/harness.json status            # last runs, queue, errors
 ```
 
-To connect an agent: `proactive-harness connect hermes --profile <name>`, or follow docs/agents-any.md (MCP or HTTP). For a personal assistant on WhatsApp or Telegram, follow docs/agents-personal.md (bot token, webhook, the silence rule).
+To connect an agent: `proactive-harness connect hermes --profile <name>`, or follow docs/agents-any.md (MCP or HTTP). For a personal assistant on WhatsApp or Telegram, follow docs/agents-personal.md (bot token, webhook, who answers).
 
-One responder per message: when the connected agent shares the bot, it calls the harness's `claim_dm` tool first for every direct message from a teammate. When that returns `handled: true`, the harness has answered, and the agent stays silent (`[SILENT]`) and runs nothing else for that message. Otherwise it answers normally.
+With an agent connected (`"read_replies": "agent"`, set by `connect hermes`), the agent is the only thing that answers a person's DM: it calls `context` for the facts, `update` to record what they decide and `act` to run an approved change through the gateway. The harness only sends its own alerts, follow-ups, summaries and closes, and never rewrites, blocks or silences the agent's replies.
 
 ## 6. Shadow review, then go live (only on the human's yes)
 

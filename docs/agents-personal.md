@@ -46,11 +46,11 @@ Discord and Slack work the same way for one person; see their setup pages.
 |---|---|---|
 | How | a second bot; its token in `secrets.env` | `"agents": {"assistant": {"token_env": "TELEGRAM_BOT_TOKEN", "env_file": "/path/to/assistant/.env"}}`; nothing is copied |
 | Messages come from | a separate chat | the assistant's own chat |
-| Replies | each program reads its own chat | both see the same chat: the assistant must follow the silence rule (step 5), or relay replies |
+| Replies | each program reads its own chat | the assistant answers everything, with the harness's facts (step 5) |
 | Telegram | required: one `getUpdates` reader per token | does not work: the harness reads replies with `getUpdates` too, even when relaying |
 | WhatsApp | a second number | the same number, with the webhook forwarded (step 2) |
 
-With `"read_replies": "agent"` the harness does not read your DM. Your assistant calls `dm_reply` with your name whenever you reply and sends back exactly the `say` it returns; a null `say` means answer normally. The harness still reads the reply text through the chat adapter: `getUpdates` on Telegram, its webhook on WhatsApp, the chat history on Discord and Slack. In shadow mode the harness reads the shadow DM itself, whatever `read_replies` says.
+With `"read_replies": "agent"` the harness does not answer your DM: your assistant answers everything, using `context`, `update` and `act` (step 5). In shadow mode the harness reads the shadow DM itself, whatever `read_replies` says.
 
 ## 4. Connect the assistant: MCP or HTTP
 
@@ -63,7 +63,7 @@ With `"read_replies": "agent"` the harness does not read your DM. Your assistant
 
 For Hermes, `proactive-harness connect hermes --profile assistant` does this, installs the skill and points the harness at the profile's token by name ([agents-hermes.md](agents-hermes.md)).
 
-**HTTP.** For a bot that cannot run an MCP server (many Grok or ChatGPT bots), run `proactive-harness serve --http 8787` and call `POST /events`, `POST /submit`, `POST /reply` or `POST /call/<tool>` with `Authorization: Bearer <token>`. The token is the secret named by `http_token_env` (default `PROACTIVE_HARNESS_HTTP_TOKEN`). The server binds to `127.0.0.1`; a bot hosted elsewhere reaches it only through a tunnel or reverse proxy you run.
+**HTTP.** For a bot that cannot run an MCP server (many Grok or ChatGPT bots), run `proactive-harness serve --http 8787` and call `POST /events`, `POST /submit`, `POST /context`, `POST /update`, `POST /act` or `POST /call/<tool>` with `Authorization: Bearer <token>`. The token is the secret named by `http_token_env` (default `PROACTIVE_HARNESS_HTTP_TOKEN`). The server binds to `127.0.0.1`; a bot hosted elsewhere reaches it only through a tunnel or reverse proxy you run.
 
 The tools a personal assistant uses most ([agents-any.md](agents-any.md) has the full list):
 
@@ -72,20 +72,21 @@ The tools a personal assistant uses most ([agents-any.md](agents-any.md) has the
 | `save_watch`, `list_watches`, `stop_watch` | you say "watch the price of the rain jacket" or "stop watching it" in chat |
 | `watch_checked` | after the assistant checks a due watch (and called `add_event` with kind `watch.<id>` if it held) |
 | `add_event`, then `submit` | the assistant noticed something itself; its model writes the three lines, and the composer checks them |
-| `claim_dm` | first, for every message you send the assistant directly: `handled: true` means the harness answered and the assistant stays silent |
-| `dm_reply` | relay mode: you replied in your DM |
+| `context` | you wrote about an alert or summary, or anything near it: the facts behind it |
+| `update` | you decided something about an item (seen it, later, done, a new line, a note) |
+| `act` | you said yes to a change: it runs through the gateway (`validate_only` for a test) |
 | `is_harness_message` | to tell whether a message you replied to came from the harness |
 | `my_rules` | "what have you learned about me" |
 
 `proactive-harness precheck --agent assistant` prints `{"wakeAgent": true, ...}` only when there are pending events or due watches, so a scheduler can wake the assistant only when needed.
 
-## 5. The silence rule
+## 5. Who answers
 
-When you reply to a harness message, the harness answers it. If the assistant also reads that chat, it must not answer the same message: one responder per message. Give it this rule:
+The assistant does. When you reply to a harness message, the assistant sees it like any other message, calls `context` for the facts, answers in its own words, and records what you decided (`update`) or runs the change you approved (`act`, through the gateway). The harness never answers in the assistant's chat and never tells it to stay quiet. Give the assistant short guidance, not a script:
 
-> Before you do anything with a direct message from a teammate (anything that is not an @mention question to you), call `claim_dm` with `text` = their message and `user_id` = their chat id, if you have it. If it returns `handled: true`, the harness has already answered: reply with exactly `[SILENT]` and nothing else. Do not call any other tool, investigate, run commands or ask for approvals for that message. If it returns `handled: false` (or the tool fails), answer normally. A message that is a reply to a message the harness sent (call `is_harness_message` with the quoted text or its message id if unsure) is always the harness's: `[SILENT]`, even if the tool fails.
+> The harness sends me short alerts, follow-ups and daily summaries through you. When I write about one of those, or anything near it, you answer: use `context` for the facts, `update` to record what I decide, `act` to run a change I approve (`validate_only` if I say it's a test). Keep it short. Offer a change only when `act` can run it.
 
-`[SILENT]` is for hosts that always post something; use your host's own way of not replying if it has one. With its own bot token for the harness, the two never see each other's replies and the rule is not needed.
+With its own bot token for the harness, the harness's replies come from a separate chat and it can read them itself (`read_replies: harness`).
 
 ## 6. Its own model: reading replies and writing the why
 
@@ -101,9 +102,9 @@ When you reply to a harness message, the harness answers it. If the assistant al
 
 ## Recipes
 
-- **An Instinct-style assistant on WhatsApp.** Give the harness its own number, or forward the webhook (step 2). Point `token_env` and `env_file` at the assistant's token if it shares the number. Add the silence rule. Use the HTTP API if the assistant has no MCP. See [example-grok-instinct.md](example-grok-instinct.md).
+- **An Instinct-style assistant on WhatsApp.** Give the harness its own number, or forward the webhook (step 2). Point `token_env` and `env_file` at the assistant's token if it shares the number, and set `"read_replies": "agent"` so the assistant answers. Use the HTTP API if the assistant has no MCP. See [example-grok-instinct.md](example-grok-instinct.md).
 - **A Grok or ChatGPT bot on Telegram.** Give the harness its own bot (one `getUpdates` reader per token). Call the HTTP API for `add_event` and `save_watch`. Put the model call in `ask_model.py` for `classifier`.
-- **A Claude agent.** Register the MCP server in the agent's MCP config, add the silence rule to its instructions if it shares a chat, and let it handle "watch X" with `save_watch`.
+- **A Claude agent.** Register the MCP server in the agent's MCP config, set `"read_replies": "agent"` if it shares a chat (it answers, with `context`, `update` and `act`), and let it handle "watch X" with `save_watch`.
 - **A Hermes agent.** `proactive-harness connect hermes --profile assistant` ([agents-hermes.md](agents-hermes.md)).
 
 ## Personal examples

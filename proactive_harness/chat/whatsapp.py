@@ -55,6 +55,8 @@ class WhatsApp:
     def post(self, channel_id: str, text: str, mentions: bool = True, attach: dict | None = None, reply_to: str | None = None) -> str:
         to, thread = (str(channel_id).split(":", 1) + [None])[:2] if ":" in str(channel_id) else (str(channel_id), None)
         text = names_for_tags(text, self.names)
+        if isinstance(attach, list):  # one image per message here: the first item's
+            attach = attach[0] if attach else None
         if self.inbox and not self.in_window(to):
             return self._template_and_hold(to, text, reply_to or thread)
         return self._free(to, text, attach, reply_to or thread)

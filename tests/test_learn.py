@@ -168,8 +168,8 @@ class NoRefs(unittest.TestCase):
         digest_tick(self.cfg, "finance", at(8, 11))
         post_tick(self.cfg, "finance", self.d, at(8, 11))
         t = self.d.sent[-1][1]
-        self.assertIn("\n2. Gateway C ₹3,400 late\n", t)
-        self.assertTrue(t.endswith("\n3. COD ₹5,600 late"))  # no footer
+        self.assertIn("\nGateway C ₹3,400 late\n", t)  # natural lines: no header, no numbers
+        self.assertTrue(t.endswith("\nCOD ₹5,600 late"))  # no footer
         self.assertFalse(any(r in t for r in refs))
         ch = "DM" + ASHA
         self.d.say(ch, ASHA, "the Gateway C one later")

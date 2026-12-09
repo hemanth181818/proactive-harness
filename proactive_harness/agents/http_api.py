@@ -8,7 +8,9 @@ Binds to 127.0.0.1 unless "http_host" says otherwise.
     GET  /pending?agent=marketing                 events waiting for a decision
     POST /events      {"agent", "kind", "entity", "severity", "band", "summary", ...}
     POST /submit      {"agent", "ref", "decision", "what", "why", "do", ...}
-    POST /reply       {"agent", "person"}         the person replied in their DM: returns {"say"} to send, or null
+    POST /context     {"agent", "person" | "message_id"}   what the harness knows for this person (their open items, facts)
+    POST /update      {"agent", "ref", "kind", ...}         record what the person decided (acknowledged, snooze, done, a note)
+    POST /act         {"agent", "ref", "change", "validate_only", "undo"}   run/check/undo a change through the gateway
     POST /call/<tool> {"agent", ...arguments}     any MCP tool by name (same arguments)
     GET  /whatsapp/webhook                        Meta's verify handshake
     POST /whatsapp/webhook                        incoming WhatsApp messages (X-Hub-Signature-256 checked)
@@ -94,7 +96,7 @@ def make_server(cfg_path: str, host: str = "127.0.0.1", port: int = 8787) -> Thr
             if not agent or agent not in cfg.agents:
                 return self._send(400, {"error": "agent missing or not in harness.json"})
             from ..mcp_server import call
-            route = {"/events": "add_event", "/submit": "submit", "/reply": "dm_reply", "/claim": "claim_dm"}
+            route = {"/events": "add_event", "/submit": "submit", "/context": "context", "/update": "update", "/act": "act"}
             tool = route.get(u.path) or (u.path[len("/call/"):] if u.path.startswith("/call/") else None)
             if not tool:
                 return self._send(404, {"error": "not found"})

@@ -160,7 +160,7 @@ class ChannelEscalation(unittest.TestCase):
         sent = lambda when: (due_tick(self.cfg, "supply", when), post_tick(self.cfg, "supply", d, when))[1]
         before = len(d.sent)
         sent(at(8, 16, 5))                                               # one reminder, 5 working hours on
-        self.assertEqual([x[1] for x in d.sent[before:]], ["From this morning (11:00 am): Creator A's product, approved 26 hours ago, isn't shipped. Ship it today?"])
+        self.assertEqual([x[1] for x in d.sent[before:]], ["Creator A's product, approved 26 hours ago, isn't shipped. Ship it today?"])
         before = len(d.sent)
         sent(at(9, 10, 5))                                               # next touch: Ravi (her manager) and Ray together
         new = d.sent[before:]

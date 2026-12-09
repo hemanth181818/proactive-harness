@@ -80,7 +80,7 @@ How a token is found, by name, first match wins: the environment variable `PROAC
 | `team_channel_id` | | a team channel: a finding that involves several people (`extra.involves` on the Finding) becomes one post there, tagging each of them |
 | `team_channel_name` | `team` | the channel's name, for shadow labels |
 | `channel_agents` | every agent | the agents that may post in the team channel; others post through `channel_via` |
-| `read_replies` | `harness` | `harness`: the harness reads each person's DM with the agent's bot and answers replies itself. `agent`: your agent relays replies through MCP or HTTP (`dm_reply`). |
+| `read_replies` | `harness` | `harness` (standalone, no agent): the harness reads each person's DM with the bot and answers replies itself. `agent` (set by `connect hermes`): your agent answers every DM, with the `context`, `update` and `act` tools; the harness only sends its own messages. |
 | `later_hours` | `4` | how long a plain "later" snoozes, in working hours |
 
 ### Time and money

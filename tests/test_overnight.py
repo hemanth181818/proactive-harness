@@ -43,7 +43,7 @@ class Overnight(unittest.TestCase):
                    why="₹18,400 spent by 02:00.", do="Cut the fastest campaigns' budgets 20%", now=self.two_am)
         self.assertEqual(r["posts_at"], self.two_am.isoformat().replace("+00:00", "Z"))
         post_tick(self.cfg, "marketing", self.d, self.two_am)
-        self.assertTrue(self.sent_to_owner()[0].endswith("Do: Cut the fastest campaigns' budgets 20%."))
+        self.assertTrue(self.sent_to_owner()[0].endswith("\nCut the fastest campaigns' budgets 20%."))  # clean: no "Do:" label
         due_tick(self.cfg, "marketing", self.two_am + timedelta(hours=2, minutes=1))
         due_tick(self.cfg, "marketing", self.two_am + timedelta(hours=4, minutes=1))
         p = self.s.ping(ref)

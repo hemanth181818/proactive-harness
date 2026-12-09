@@ -43,8 +43,15 @@ class Slack:
         return ch, self.post(ch, text, mentions=mentions, attach=attach, reply_to=reply_to)
 
     @staticmethod
-    def _blocks(text: str, attach: dict) -> list:
+    def _blocks(text: str, attach) -> list:
         blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": text}}]
+        for a in (attach if isinstance(attach, list) else [attach]):  # a summary of several items: each one's image
+            blocks += Slack._item_blocks(a)
+        return blocks
+
+    @staticmethod
+    def _item_blocks(attach: dict) -> list:
+        blocks = []
         if attach.get("image_url"):
             blocks.append({"type": "image", "image_url": attach["image_url"], "alt_text": (attach.get("title") or "item")[:200]})
         if attach.get("link"):

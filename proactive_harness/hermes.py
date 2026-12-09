@@ -5,8 +5,9 @@ It does three things, and prints each command before running it (--dry-run print
        hermes -p NAME mcp add proactive-harness --command <python> --args "-m proactive_harness.mcp_server ..."
   2. copies the harness skill (SKILL.md: when to call which tool) into the profile's skills folder;
   3. points harness.json at the profile's .env for the bot token, by NAME (the token is never copied).
-Hermes then sees the tools (pending_events, submit, dm_reply, ...) and the harness keeps running on its own
-(`proactive-harness serve`). People's @mentions and questions keep going to the agent as before.
+Hermes then sees the tools (context, update, act, submit, ...) and the harness keeps running on its own
+(`proactive-harness serve`). The agent answers every DM; the harness only sends its own alerts, follow-ups and
+summaries ("read_replies": "agent" is set in harness.json).
 """
 from __future__ import annotations
 
@@ -20,27 +21,26 @@ from ._names import CONFIG_FILE, DISPLAY, NAME
 
 SKILL = f"""---
 name: {NAME}
-description: Use the {DISPLAY} tools to turn what you notice into one clear ping for the right person, and to act on their replies.
+description: What the {DISPLAY} knows about a teammate's alerts and items, and how to record or run what they decide.
 ---
 
 # {DISPLAY}
 
-The harness watches data on its own and sends short pings. Use its tools when:
-- you notice something a teammate should act on: `add_event`, then `submit` with three plain lines (what moved, why, the one change);
-- a teammate replies to a ping in your DM: call `dm_reply` with their name and send back exactly the `say` it returns (nothing if it is null);
-- you want to propose a change for someone's yes: `propose_action` (the gateway checks limits; it never writes without a yes);
-- someone asks what the harness learned about them: `my_rules`.
+The harness is the watcher that sends the team short alerts, follow-ups and daily summaries through you. When someone
+writes to you about one of those, or anything near it, you answer: you are the one they talk to.
 
-Never paste ids like K142 into a message, never add emoji or filler, and never message anyone the harness didn't route to.
+The tools `context`, `update` and `act` give you what the harness knows about that person (their open items, the
+numbers, what was proposed, whether anything was changed and when) and let you record what they decide or run a change
+they approve. Changes go through the harness's gateway, which keeps its own limits, approvers and undo. Other tools:
+`add_event` and `submit` when you notice something a teammate should act on, `propose_action` when someone asks you to
+change a live system, `my_rules` for what the harness learned about them.
 
-The harness reads and answers replies to its own messages. One responder per message:
-- before you do anything with a direct message from a teammate (anything that is not an @mention question to you),
-  call `claim_dm` with text=<their message> and user_id=<their chat id, if you have it>;
-- if it returns handled: true, the harness has already answered: reply with exactly [SILENT]. Do not call any other
-  tool, do not investigate, do not run commands and do not ask for approvals for that message;
-- if it returns handled: false (or the tool fails), answer normally;
-- a message that starts with [Replying to your previous message: "..."] quoting a harness message (call
-  `is_harness_message` with it if unsure) is always the harness's: reply with exactly [SILENT] even if the tool fails.
+House style: as short as a teammate's message, usually 1 to 3 short lines. Lead with the point and leave out anything
+they didn't ask for. Plain words; no emojis, no internal ids or item codes, no reply syntax to teach. Use the real
+facts; if the data doesn't say, say you don't know. When an item has a change you can run yourself (`act`, writes on),
+offer it ("Want me to pause it?"); when you can't, offer the next best thing you can do or ask what they'd like. Never
+claim an ability you don't have. Before running a change, make sure the person clearly meant yes. If they say it's a
+test, check it with validate_only and don't run it.
 """
 
 
@@ -93,6 +93,7 @@ def connect(config_path: str, profile: str, *, dry_run: bool = False, home: str 
             with open(st["config"], encoding="utf-8") as f:
                 cfg = json.load(f)
             cfg.setdefault("agents", {}).setdefault(st["agent"], {})["env_file"] = st["env_file"]
+            cfg["read_replies"] = "agent"  # the agent answers DMs, with the context/update/act tools
             with open(st["config"], "w", encoding="utf-8") as f:
                 json.dump(cfg, f, indent=1, ensure_ascii=False)
     out(f"Done. Start the harness with: {NAME} serve --config {os.path.abspath(config_path)}")

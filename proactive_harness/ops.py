@@ -6,6 +6,7 @@ decides nothing a model could get wrong (lengths, owners, times, who said go).
 from __future__ import annotations
 
 import json
+import time
 import os
 import re
 from datetime import datetime, timedelta
@@ -203,7 +204,8 @@ def submit(cfg: Config, *, ref: str, decision: str, what: str = "", why: str = "
         if probs:
             return {"ok": False, "problems": probs}
     why = (why or "").replace(" (line not yet confirmed by you)", "")  # defaults apply quietly
-    stored = json.dumps({"what": what, "why": why, "do": do, "action": action, "evidence": evidence, "steps": steps, "line": line}, ensure_ascii=False)
+    stored = json.dumps({"what": what, "why": why, "do": do, "action": action, "evidence": evidence, "steps": steps, "line": line,
+                         **({"attach": attach} if attach else {})}, ensure_ascii=False)
     already = s.ping(ref)
     comp = json.loads(ev["numbers"] or "{}").get("compose") or {}
     if already and comp.get("deadline") and already["last_reply_at"] is None and ev["status"] == "pending":
@@ -449,7 +451,12 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
             s.set_switch("shadow_batch_label", iso(now), "proactive-harness")
         except Exception:
             pass
+    due = sorted(due, key=lambda r: 1 if r["kind"] == "close" else 0)  # a close goes last, so it can ride along with another message
+    folded: set = set()
+    write_until = time.monotonic() + float(cfg.raw.get("write_budget_seconds", 75))
     for row in due:
+        if row["id"] in folded:
+            continue
         if gap and not _exempt(s, row) and not _spaced(s, row["owner"], now, gap):
             continue  # a gap between any two messages to one person; it waits its turn
         if row["kind"] == "question" and not _quiet_moment(s, row["owner"], now):
@@ -466,19 +473,38 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
         meta = json.loads(row["meta"] or "{}") if "meta" in row.keys() else {}
         attach = meta.get("attach")
         reply_to = meta.get("reply_to")
+        text = row["text"]
+        riders = []
+        to_channel = row["kind"] == CHANNEL_KIND or meta.get("channel")
+        if row["kind"] in WRITE_KINDS and not to_channel and (dm_agent or row["kind"] in DIRECT) and not meta.get("written"):
+            # the agent's model writes the text from the item's facts; a code check (numbers from the facts, no codes,
+            # no emojis, no stacked labels) or the clean template. A close due for the same person rides along.
+            if row["kind"] != "close":
+                riders = [r for r in due if r["kind"] == "close" and r["owner"] == row["owner"] and r["id"] not in folded and r["id"] != row["id"]]
+            text, src = _write_out(cfg, agent, row, meta, riders, now, use_model=time.monotonic() < write_until)
+            meta["written"] = src
+            if riders:
+                meta["merged"] = [r["id"] for r in riders]
+            s.db.execute("UPDATE outbox SET text=?, meta=? WHERE id=?", (text, json.dumps(meta), row["id"]))
+        if row["kind"] in WITH_IMAGE:
+            # a message about an ad, creative or product carries its image, whatever its kind (ping, reminder,
+            # summary, close); a summary of several carries each one's
+            refs = [r for r in (meta.get("refs") or [row["ref"]]) if r] + [r["ref"] for r in riders if r["ref"]]
+            found = _attaches(s, ([attach] if isinstance(attach, dict) else attach or []), refs)
+            attach = (found[0] if len(found) == 1 else found[:5]) if found else None
         try:
             if shadow:
                 # shadow (test) mode: the shadow user's DM only, a label line, then the real message unchanged
-                ch, mid = _post(chat, "dm", shadow, shadow_label(cfg, agent, row) + "\n" + row["text"], mentions=False, attach=attach, reply_to=reply_to)
+                ch, mid = _post(chat, "dm", shadow, shadow_label(cfg, agent, row) + "\n" + text, mentions=False, attach=attach, reply_to=reply_to)
                 tid = ch
             elif row["kind"] == CHANNEL_KIND or meta.get("channel"):
                 ch = str(cfg.raw["team_channel_id"])
-                mid = _post(chat, "post", ch, row["text"], attach=attach)
+                mid = _post(chat, "post", ch, text, attach=attach)
                 tid = ch
             elif dm_agent or row["kind"] in DIRECT:
                 person = cfg.team.people[row["owner"]]
                 try:
-                    ch, mid = _post(chat, "dm", person["chat_id"], row["text"], attach=attach, reply_to=reply_to)
+                    ch, mid = _post(chat, "dm", person["chat_id"], text, attach=attach, reply_to=reply_to)
                 except Exception as e:
                     if _dm_failed(cfg, agent, chat, row, e, now):
                         continue
@@ -489,11 +515,11 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
                 if p is None or not p["thread_id"]:
                     raise RuntimeError("no thread for this ref")
                 ch = tid = p["thread_id"]
-                mid = _post(chat, "post_in_thread", tid, row["text"], attach=attach)
+                mid = _post(chat, "post_in_thread", tid, text, attach=attach)
             else:
                 ch = channel
-                mid = _post(chat, "post", channel, row["text"], attach=attach)
-                first = C._MENTION.sub("", row["text"].split("\n")[0]).strip()
+                mid = _post(chat, "post", channel, text, attach=attach)
+                first = C._MENTION.sub("", text.split("\n")[0]).strip()
                 tid = chat.start_thread(channel, mid, first[:95])  # the thread is named after what moved; no ref
             if row["kind"] in ("ping", "digest", CHANNEL_KIND):
                 for r in dict.fromkeys(meta["refs"] if "refs" in meta else [row["ref"]]):
@@ -510,6 +536,9 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
                          (str(mid), str(ch), agent, row["kind"], row["ref"], row["owner"],
                           json.dumps({"lines": meta["lines"]}) if meta.get("lines") else None, iso(now)))
             s.db.execute("UPDATE outbox SET sent_at=? WHERE id=?", (iso(now), row["id"]))
+            for r in riders:  # the close went out inside this message
+                folded.add(r["id"])
+                s.db.execute("UPDATE outbox SET sent_at=?, error=? WHERE id=?", (iso(now), f"sent inside outbox {row['id']}", r["id"]))
             sent.append(row["ref"])
             if row["kind"] in ("ping", CHANNEL_KIND) and row["ref"]:
                 evk = s.event(row["ref"])
@@ -521,6 +550,79 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
                 s.db.execute("UPDATE outbox SET error=? WHERE id=?", (msg, row["id"]))
             s.audit("proactive-harness", "post failed", row["ref"], {"error": msg})
     return sent
+
+
+WRITE_KINDS = ("ping", "remind", "remind_red", "digest", "close")
+WITH_IMAGE = ("ping", "remind", "remind_red", "digest", "close", "thread", CHANNEL_KIND)
+
+
+def _item_attach(s: Store, ref: str):
+    """The item's own image/link (stored with the event since 2026-12-09; before that only on its ping's outbox row)."""
+    ev = s.event(ref)
+    if ev is None:
+        return None
+    a = json.loads(ev["action"] or "{}").get("attach") or (json.loads(ev["numbers"] or "{}").get("compose") or {}).get("attach")
+    if a:
+        return a
+    r = s.db.execute("SELECT meta FROM outbox WHERE ref=? AND meta LIKE '%\"attach\"%' ORDER BY id DESC LIMIT 1", (ref,)).fetchone()
+    return json.loads(r["meta"] or "{}").get("attach") if r else None
+
+
+def _attaches(s: Store, have: list, refs: list) -> list:
+    out, seen = [], set()
+    for a in [*have, *[_item_attach(s, r) for r in dict.fromkeys(refs)]]:
+        for x in (a if isinstance(a, list) else [a] if a else []):
+            k = x.get("image_url") or x.get("link") or x.get("title")
+            if k and k not in seen:
+                seen.add(k)
+                out.append(x)
+    return out
+
+
+def _can_do(cfg: Config, ev) -> list[str]:
+    """What the agent itself can do about an item, so the message offers it instead of ordering the person:
+    a change the gateway can run on their yes (actions.json row via=local, writes on), else nothing beyond a
+    reminder. Never claims an ability it doesn't have."""
+    parts = json.loads(ev["action"] or "{}")
+    typed = parts.get("action") or (json.loads(ev["numbers"] or "{}").get("compose") or {}).get("action")
+    out = []
+    if typed and cfg.store.switch("writes", "off") == "on" and (cfg.actions.get(typed.get("type")) or {}).get("via") == "local":
+        out.append(f"make this change myself if they say yes: {G.preview(typed)}")
+    return out
+
+
+def _write_out(cfg: Config, agent: str, row, meta: dict, riders: list, now: datetime, *, use_model: bool = True) -> tuple[str, str]:
+    """The clean text for one queued DM (see writer.py): the items' own facts, when it was first sent (reminders),
+    and any close riding along."""
+    from . import writer as W
+    s = cfg.store
+    refs = [r for r in (meta.get("refs") or [row["ref"]]) if r]
+    details, can = [], []
+    for r in refs[:5]:
+        ev = s.event(r)
+        if ev is None:
+            continue
+        parts = json.loads(ev["action"] or "{}")
+        d = {k: parts[k] for k in ("what", "why", "do") if parts.get(k)}
+        if d:
+            details.append(d)
+        can.extend(_can_do(cfg, ev))
+    first = ""
+    if row["kind"] in ("remind", "remind_red") and row["ref"]:
+        p = s.ping(row["ref"])
+        person = cfg.team.people.get(row["owner"])
+        if p is not None and p["posted_at"] and person:
+            from .timeutil import when_words
+            first = when_words(Hours(person), from_iso(p["posted_at"]), now)
+    try:
+        return W.outbound(cfg, agent, row["kind"], row["text"], details=details, also=[r["text"] for r in riders],
+                          first_sent=first, can_do=can, call=None if use_model else (lambda _p: ""))
+    except Exception as e:  # never lose a message over the writer
+        s.audit("proactive-harness", "writer failed", row["ref"], {"error": str(e)[:160]})
+        m, b = W.clean(row["text"])
+        extra = [W.clean(r["text"])[1] for r in riders]
+        body = "\n".join(x for x in [b, *extra] if x)
+        return (f"{m} {body}" if m else body), "template"
 
 
 def _dm_failed(cfg: Config, agent: str, chat, row, err: Exception, now: datetime) -> bool:
@@ -692,7 +794,7 @@ def process_threads(cfg: Config, agent: str, chat, adapters: dict | None = None,
     now = now or utcnow()
     s = cfg.store
     since = iso(now - timedelta(days=8))
-    # channel threads only; DM pings are relayed by the agent through dm_reply (Hermes answers DMs itself)
+    # channel threads only; with an agent connected, the agent answers DMs itself (context/update/act tools)
     threads = s.db.execute("SELECT DISTINCT thread_id FROM pings WHERE agent=? AND thread_id IS NOT NULL AND thread_id != channel_id AND posted_at>=?", (agent, since)).fetchall()
     handled = 0
     for t in threads:
@@ -925,7 +1027,7 @@ def read_dms(cfg: Config, agent: str, chat, adapters: dict | None = None, now: d
                     first = msgs[0]["id"] if msgs else 0
                 s.set_switch(key, str(first), "proactive-harness")
             if not _lock(s, ch, now):
-                continue  # the agent's claim_dm call is handling this DM right now
+                continue  # another reader is handling this DM right now
             try:
                 out = dm_reply(cfg, agent, name, chat, adapters, now)
                 if out.get("say"):
@@ -958,7 +1060,7 @@ def did_answer(s: Store, ref: str | None, h) -> str:
 
 
 def _lock(s: Store, ch, now: datetime) -> bool:
-    """A 60-second lock on one DM, so the tick and the agent's claim_dm never answer the same message twice."""
+    """A 60-second lock on one DM, so two readers never answer the same message twice (standalone mode)."""
     v = s.switch(f"dm_lock:{ch}", "")
     if v and utcnow() - from_iso(v) < timedelta(seconds=60):
         return False
@@ -968,56 +1070,6 @@ def _lock(s: Store, ch, now: datetime) -> bool:
 
 def _unlock(s: Store, ch) -> None:
     s.set_switch(f"dm_lock:{ch}", "", "proactive-harness")
-
-
-def claim_dm(cfg: Config, agent: str, chat, *, text: str = "", user_id: str = "", adapters: dict | None = None,
-             now: datetime | None = None, wait: float = 10.0) -> dict:
-    """For an agent that shares the bot, before it does anything with a teammate's DM (one responder per message):
-    if the harness handles this message (a reply to its alert or summary, or one that matches open items), the
-    harness answers it here and returns {"handled": True}; the agent then stays silent and runs nothing.
-    {"handled": False}: the agent answers. text = the person's message; user_id = their chat id, if known."""
-    import time as _time
-    now = now or utcnow()
-    s, team = cfg.store, cfg.team
-    L.ensure(s)
-    if user_id and str(user_id) in team.by_chat:
-        names = [team.by_chat[str(user_id)]["name"]]
-    else:
-        since = iso(now - timedelta(days=8))
-        names = [r["person"] for r in s.db.execute("SELECT DISTINCT person FROM sent WHERE agent=? AND at>=?", (agent, since))]
-    norm = " ".join((text or "").split()).lower()
-    for name in names:
-        p = team.people.get(name)
-        if not p:
-            continue
-        ch = chat.open_dm(p["chat_id"])
-        mine = [m for m in chat.latest(ch, limit=5) if not m["bot"] and str(m["author_id"]) == str(p["chat_id"])]
-        target = next((m for m in mine if not norm or " ".join(m["content"].split()).lower() == norm), None)
-        if target is None:
-            continue
-        deadline = _time.monotonic() + wait
-        while not _lock(s, ch, now):
-            if _time.monotonic() > deadline:
-                return {"handled": False, "why": "the harness is busy with this DM"}
-            _time.sleep(0.5)
-        try:
-            done = s.switch(f"dm_handled:{target['id']}", "")
-            if done:
-                return {"handled": done == "harness", "why": "already answered by the harness" if done == "harness" else "not for the harness"}
-            if s.switch(f"thread_seen:{ch}", "") == "":  # first read here: start after the harness's first message in this DM
-                first = s.db.execute("SELECT MIN(CAST(message_id AS INTEGER)) FROM sent WHERE channel_id=?", (str(ch),)).fetchone()[0]
-                if first is None:
-                    return {"handled": False, "why": "the harness hasn't messaged this person here"}
-                s.set_switch(f"thread_seen:{ch}", str(first), "proactive-harness")
-            out = dm_reply(cfg, agent, name, chat, adapters, now)
-            if out.get("say"):
-                chat.dm(p["chat_id"], out["say"])
-                s.audit(agent, "said", None, {"to": name, "text": out["say"][:1900]})
-            return {"handled": s.switch(f"dm_handled:{target['id']}", "") == "harness"}
-        finally:
-            _unlock(s, ch)
-    return {"handled": False, "why": "no matching message"}
-
 
 
 def _dm_one(cfg: Config, agent: str, p: dict, ch: str, m: dict, adapters, now) -> str | None:
@@ -1558,6 +1610,13 @@ def ladder_tick(cfg: Config, agent: str, now: datetime) -> int:
     for p in rows:
         ev = s.event(p["ref"])
         posted = from_iso(p["posted_at"])
+        if ev["kind"].startswith("request."):
+            # a request the harness set up itself (e.g. a go-live approval test): no reminders, no summary line, no
+            # manager; it lapses after its session (config "request_expire_hours", default 6)
+            if now - posted >= timedelta(hours=float(cfg.raw.get("request_expire_hours", 6))):
+                s.db.execute("UPDATE events SET status='expired' WHERE ref=?", (ev["ref"],))
+                s.audit("proactive-harness", "request expired", ev["ref"], {"after_hours": cfg.raw.get("request_expire_hours", 6)})
+            continue
         if p["escalated"]:
             if cfg.solo and now >= posted + timedelta(days=3):  # solo: reminder, nudge, summary lines, then it closes
                 _expire(s, ev, now)
@@ -1701,6 +1760,8 @@ def _ladder_digest_rows(cfg: Config, agent: str, now: datetime) -> dict[str, lis
     for p in s.db.execute("SELECT p.* FROM pings p JOIN events e ON e.ref=p.ref WHERE p.agent=? AND p.last_reply_at IS NULL AND e.status='posted' "
                           "AND (p.escalated=1 OR p.in_digest=1)", (agent,)):
         ev = s.event(p["ref"])
+        if ev["kind"].startswith("request."):
+            continue  # never in a summary
         owner = team.people[ev["owner"]]
         h = Hours(owner)
         if p["in_digest"] == 1:
@@ -1757,7 +1818,7 @@ def digest_tick(cfg: Config, agent: str, now: datetime | None = None) -> int:
         learned = []
         if lt.weekday() == 0 and s.switch(f"learned_line:{name}:{lt.date().isoformat()}", "") != "sent":
             learned = L.weekly_lines(cfg, name, now)
-        rows = s.db.execute("SELECT * FROM events WHERE agent=? AND owner=? AND status='digest' ORDER BY CASE severity WHEN 'amber' THEN 0 WHEN 'green' THEN 1 ELSE 2 END, first_seen LIMIT 5", (agent, name)).fetchall()
+        rows = s.db.execute("SELECT * FROM events WHERE agent=? AND owner=? AND status='digest' AND kind NOT LIKE 'request.%' ORDER BY CASE severity WHEN 'amber' THEN 0 WHEN 'green' THEN 1 ELSE 2 END, first_seen LIMIT 5", (agent, name)).fetchall()
         items = []
         for ev in ladder.get(name, [])[:5]:  # still open: passed-on items every day, the others once
             pg = s.ping(ev["ref"])
