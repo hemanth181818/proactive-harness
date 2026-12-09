@@ -21,7 +21,7 @@ class Examples(unittest.TestCase):
             for k, v in TAGS.items():
                 b = b.replace(k, v)
             self.assertIsNone(re.search(r"\b[KSFD]\d{2,6}\b", b), b)  # refs are internal: never shown
-            if "That's all for today." in b or b.startswith("7 days after"):
+            if "small things:" in b or b.startswith("7 days after"):  # a digest: numbered lines, no footer
                 self.assertLessEqual(len(b.split("\n")), 7)
                 continue
             C.check(b)

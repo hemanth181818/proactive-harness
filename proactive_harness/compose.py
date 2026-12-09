@@ -199,7 +199,7 @@ def digest(owner_id: str, items: list[tuple[str, str]], *, max_items: int = 5, e
            day_label: str | None = None) -> str:
     """One digest per person a day: a tag line and up to 5 numbered pointers, each ending in the agent's call. No
     footer. The refs are not shown:
-    the caller stores the line map (1 -> ref) so "later 2" or "why 3" resolve. extra: up to 3 "what I learned"
+    the caller stores the line map (1 -> ref) so a reply can be matched to its line by meaning. extra: up to 3 "what I learned"
     lines (Mondays), each starting "Learned:". day_label ("Wed 10 Dec") opens the message, so it is anchored in
     time: "Wed 10 Dec, 3 small things:"; without it, "Today"."""
     items = items[:max_items]
@@ -210,7 +210,7 @@ def digest(owner_id: str, items: list[tuple[str, str]], *, max_items: int = 5, e
         lines.append(f"{i}. {_clean(text)}")
     for e in (extra or [])[:3]:
         lines.append(f"Learned: {_clean(e)}" if items else f"{len(lines)}. {_clean(e)}")
-    # no footer: replies work by number or reply-to; that is explained once, in the first message
+    # no footer and no reply syntax: replies are read by meaning
     out = "\n".join(lines)
     try:
         check_list(out, max_items=max_items if items else 3)

@@ -8,7 +8,7 @@ Every change the harness makes goes through one gateway. A model never writes to
 2. The ping goes to the owner. The action is kept with it only if its type is in `actions.json`.
 3. The owner says yes. The gateway checks, in order: the type is in `actions.json`; the row is filled in; the system's and the agent's kill switches; the `writes` switch; `only_ref`; the person may approve this type (their `approves` in the team file) and is in the row's `approvers`; every limit on the row; the allowed hours.
 4. If a check fails, the person gets the preview, the reason, and the steps: "Will set Gift Guide Video 2 to PAUSED. I can't run it (...). Steps: ...".
-5. Money out (`finance.payment`, `finance.refund`, `finance.payout`, `finance.vendor_payment`, or any row with `mode: named_go`) is asked back once. Money out reads "Money out: ... Confirm? yes / no".
+5. Money out (`finance.payment`, `finance.refund`, `finance.payout`, `finance.vendor_payment`, or any row with `mode: named_go`) is asked back once. Money out reads "Money out: ... Shall I go ahead?".
 6. With `via: steps`, the person gets the preview and the steps (or `approve_link` from the action, if it has one). Nothing is written.
 7. With `via: local` and an adapter for the system, the gateway runs it once per idempotency key (a hash of the ref, type and params), reads the value before, writes, reads it back, and checks it landed. Every step goes to the audit log. A repeat of the same yes says "Already done ... nothing run twice."
 8. The person gets "Done: Meta shows Gift Guide Video 2 as paused. Reply undo to revert." or "Didn't land: ..." The harness checks the result again a day and a week later.

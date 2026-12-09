@@ -131,7 +131,6 @@ After:
 1. Keyboard H CPA ₹410, best in 30 days
 2. Headset B story ads CTR down 30% over 14 days, fatigue starting
 3. AOV ₹2,180 this week, up from ₹1,990
-Reply with a number, e.g. later 2. That's all for today.
 ```
 
 **10. Follow-up in the same thread**

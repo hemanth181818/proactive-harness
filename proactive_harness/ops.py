@@ -133,6 +133,7 @@ def read_env(path: str) -> dict:
 
 # ---- who can act on it ---------------------------------------------------------------------------------------
 TECH_WORDS = re.compile(r"\b(sync|syncs|credentials?|tokens?|cron|jobs?|api|sp-api|proxy|proxies|logs?|deploy|restart|pipelines?|scripts?|oauth)\b", re.I)
+NOTHING_TO_DO = re.compile(r"(?:^|[.;:]\s+|\s)(?:nothing to do|no action needed|nothing needed)\b", re.I)
 
 
 def not_actionable(cfg: Config, ev, do: str, line: str, now: datetime) -> str | None:
@@ -152,6 +153,8 @@ def not_actionable(cfg: Config, ev, do: str, line: str, now: datetime) -> str | 
         return "a technical fault goes to the tech owner, not a business owner"
     if TECH_WORDS.search(f"{do} {line}"):
         return "it asks a business owner to fix tech"
+    if NOTHING_TO_DO.search(f" {do} {line}"):  # every line someone gets carries an action or a decision
+        return "nothing for them to do (kept as context for a why reply)"
     if nums.get("blind"):
         since = iso(now - timedelta(hours=20))
         other = cfg.store.db.execute(
@@ -649,10 +652,22 @@ def shadow_replies(cfg: Config, agent: str, chat, adapters: dict | None = None, 
 
 
 # ---- replies: Proactive Harness reads its own threads ------------------------------------------------------------------
-HINT = "Reply in your own words: yes, later (2h, tomorrow), why, no, done or undo. To ask me anything else, @mention me."
-WHICH = "Reply to the one you mean and I'll take it from there."
-WHICH_LINE = "Which line? Reply with its number, e.g. later 2 or why 3."
-ASK = "What should I watch instead, or what was off?"
+# Replies are read by meaning: no message ever teaches reply syntax. An acknowledgement to several items covers all of
+# them; a reply aimed at one is matched to it by its words (or the agent's model); only when it's still unclear is the
+# person asked back once, naming the items.
+ACK = re.compile(r"(?i)\b(will (?:check|do|look|see|handle|fix|sort|take care)|on it|take care|taking care|looking into|look into|"
+                 r"noted|got it|ok(?:ay)?|sure|fine|thik|theek|haan|ha+n?|ji|dekh(?:ta|ti|unga|lunga|leta|lete|enge)?|karta|kar (?:dunga|deta|lenge)|"
+                 r"handle|handling|will be done|done|sorted|fixing|checking|thanks|thank you)\b")
+BOTH = re.compile(r"(?i)\b(both|all|all of them|both of them|dono|donon|sab|sabhi|everything|each)\b")
+ORDINALS = {0: r"first|1st|pehl[aie]|top", 1: r"second|2nd|doosr[aie]|dusr[aie]", 2: r"third|3rd|teesr[aie]", -1: r"last|aakhri|akhri"}
+_STOP_WORDS = {"data", "feed", "stuck", "since", "the", "and", "for", "has", "been", "days", "with", "from", "product",
+               "campaign", "one", "item", "line", "this", "that", "out", "now", "list", "more"}
+# what a reply asks for, never which item it means
+_INTENT_WORDS = {"later", "why", "yes", "go", "no", "not", "stop", "done", "undo", "ok", "okay", "snooze", "drop", "approve",
+                 "tomorrow", "today", "kal", "baad", "mein", "haan", "nahi", "please", "do", "it", "check", "will", "take", "care"}
+# stale-data kinds: an acknowledged one closes with "when it's updating again" (harness.json "stale_kinds" adds more)
+STALE_KINDS = ("dev.pipeline", "tech.stale_data")
+ASK ="What should I watch instead, or what was off?"
 _DIGEST_PICK = re.compile(r"^(?:<@!?\d+>\s*)*(go|yes|later|why|stop these|stop|no|done|undo)\s+#?([1-5])$", re.I)
 
 
@@ -711,7 +726,7 @@ def handle(cfg: Config, agent: str, thread_id: str, m: dict, adapters: dict | No
         shared = [r["ref"] for r in s.db.execute("SELECT ref FROM pings WHERE thread_id=?", (str(thread_id),))]
         if len(shared) == 1:
             ref = shared[0]
-        elif shared:  # a digest's thread: its lines are numbered
+        elif shared:  # a digest's thread: the reply is matched to its line(s) by meaning
             mid = s.db.execute("SELECT message_id FROM pings WHERE thread_id=? LIMIT 1", (str(thread_id),)).fetchone()["message_id"]
             ref = _line_ref(s, mid, n)
             if ref is None:
@@ -719,9 +734,15 @@ def handle(cfg: Config, agent: str, thread_id: str, m: dict, adapters: dict | No
                 if pr0.kind == "text":
                     a = L.open_ask(cfg, agent, thread_id, now)
                     return L.answer_ask(cfg, a, content, now) if a else None
-                return WHICH_LINE
+                picked = pick_items(cfg, agent, content, shared)
+                if picked is None:
+                    return ask_which(cfg, shared)
+                if len(picked) > 1:  # "later both": each item gets the same answer
+                    outs = [handle(cfg, agent, thread_id, dict(m, content=content), adapters, now, ref=r) for r in picked]
+                    return "\n".join(o for o in outs if o) or None
+                ref = picked[0]
     if ref is None:
-        return WHICH
+        return None
     ev = s.event(ref)
     if ev is None:
         return None
@@ -733,7 +754,7 @@ def handle(cfg: Config, agent: str, thread_id: str, m: dict, adapters: dict | No
     ckey = f"confirm:{thread_id}:{ref}"
     pending = s.switch(ckey, "")
     model = _model(cfg, agent, parts.get("do") or "")
-    if pending:  # we asked "…? yes / no": a clear yes runs what was asked about, a no drops it
+    if pending:  # we asked "…?": a clear yes runs what was asked about, a no drops it
         s.set_switch(ckey, "", "proactive-harness")
         ans = understand(content, now=now, hours=Hours(owner), default_later_hours=cfg.later_hours, model=model)
         if ans.kind == "go" and ans.confidence >= CONFIRM_AT and not ans.change:
@@ -787,7 +808,7 @@ def handle(cfg: Config, agent: str, thread_id: str, m: dict, adapters: dict | No
         tail = f" {ASK}" if asked else (" Noted why." if reason else "")
         if pr.kind == "stop_kind":
             s.mute(ev["owner"], ev["kind"], None)
-            return f"Ok, no more {L._label(cfg, ev['kind'])} pings for you. Reply undo stop to bring them back.{tail}"
+            return f"Ok, no more {L._label(cfg, ev['kind'])} pings for you. Tell me any time if you want them back.{tail}"
         return f"Ok, dropped.{tail}"
 
     if pr.kind == "why":
@@ -834,7 +855,7 @@ def handle(cfg: Config, agent: str, thread_id: str, m: dict, adapters: dict | No
         if row["mode"] == "named_go" and not confirmed:  # money out: always one explicit check first
             s.set_switch(ckey, json.dumps({"kind": "go", "change": pr.change, "until": None}), "proactive-harness")
             pv = G.preview(typed).removeprefix('Will ').rstrip('.')
-            return (f"Money out: {pv}. Confirm? yes / no" if typed.get("type") in G.MONEY_OUT else f"{pv[:1].upper()}{pv[1:]}? Confirm: yes / no")
+            return (f"Money out: {pv}. Shall I go ahead?" if typed.get("type") in G.MONEY_OUT else f"{pv[:1].upper()}{pv[1:]}. Shall I go ahead?")
         res = G.execute(s, adapters or {}, row, ref=ref, action=typed, approver=who, approver_chat=m["author_id"])
         s.db.execute("UPDATE events SET status='approved' WHERE ref=?", (ref,))
         if res["status"] == "done":
@@ -848,15 +869,16 @@ def handle(cfg: Config, agent: str, thread_id: str, m: dict, adapters: dict | No
             return f"{G.preview(typed)} " + (f"Approve here: {link}" if link else f"Steps:\n{steps}")
         return res["line"]
 
-    return HINT if s.switch(f"hinted:{thread_id}", "") != "yes" and not s.set_switch(f"hinted:{thread_id}", "yes", "proactive-harness") else None
+    return None  # not understood: no syntax lesson; the agent answers it as a normal message
 
 
 def dm_reply(cfg: Config, agent: str, person: str, chat, adapters: dict | None = None, now: datetime | None = None) -> dict:
     """For DM delivery: the agent calls this when the person replies in its DM. Proactive Harness reads the DM itself (the
     author is that person, per Discord), works out which ping it answers, acts, and returns the exact text to send.
 
-    Which ping: Discord's reply-to (the referenced message_id, stored when posting; "later 2" on a digest picks
-    line 2), else the only open ping in this DM, else it asks. A "go" is never guessed between several.
+    Which ping: the platform's reply-to (the referenced message_id, stored when posting; on a digest the line is
+    matched by meaning), else the open items in this DM matched by the reply's words (an acknowledgement covers all of
+    them), else it asks back once, naming them. A "go" is never guessed between several.
     Also here: calibration replies ("ok all", "bleeder 1500"), "my rules", "forget 2", and the answer to
     "what should I watch instead?". {"say": None} means it wasn't for Proactive Harness: answer it normally."""
     now = now or utcnow()
@@ -873,6 +895,7 @@ def dm_reply(cfg: Config, agent: str, person: str, chat, adapters: dict | None =
     says = []
     for m in msgs:
         out = _dm_one(cfg, agent, p, ch, m, adapters, now)
+        s.set_switch(f"dm_handled:{m['id']}", "harness" if out else "agent", "proactive-harness")  # one responder per message
         if out:
             says.append(out)
     s.set_switch(f"thread_seen:{ch}", max(msgs, key=lambda x: _key(x["id"]))["id"], "proactive-harness")
@@ -901,13 +924,99 @@ def read_dms(cfg: Config, agent: str, chat, adapters: dict | None = None, now: d
                     msgs = chat.latest(ch, limit=1)
                     first = msgs[0]["id"] if msgs else 0
                 s.set_switch(key, str(first), "proactive-harness")
-            out = dm_reply(cfg, agent, name, chat, adapters, now)
-            if out.get("say"):
-                chat.dm(p["chat_id"], out["say"])
-                n += 1
+            if not _lock(s, ch, now):
+                continue  # the agent's claim_dm call is handling this DM right now
+            try:
+                out = dm_reply(cfg, agent, name, chat, adapters, now)
+                if out.get("say"):
+                    chat.dm(p["chat_id"], out["say"])
+                    s.audit(agent, "said", None, {"to": name, "text": out["say"][:1900]})  # what the harness answered, word for word
+                    n += 1
+            finally:
+                _unlock(s, ch)
         except Exception as e:  # one person's DM never stops the others
             cfg.store.audit("proactive-harness", "dm read failed", None, {"person": name, "error": str(e)[:200]})
     return n
+
+
+DONE_Q = re.compile(r"\b(did you (?:do|change|fix|make|run|apply|pause|cut|raise)\b|have you (?:done|changed|made)\b|is it done\b|"
+                    r"was it done\b|did it (?:run|go through)\b|done already\b|kar diya|kiya kya|ho gaya kya|hua kya)", re.I)
+
+
+def did_answer(s: Store, ref: str | None, h) -> str:
+    """"Did you do it?", answered from the action ledger: what ran for this item, if anything."""
+    row = s.db.execute("SELECT * FROM actions WHERE ref=? AND status='done' ORDER BY at DESC LIMIT 1", (ref,)).fetchone() if ref else None
+    if row is None:
+        return "No, I haven't changed anything; I only change things after your yes."
+    try:
+        a = {"type": row["type"], "params": json.loads(row["params"] or "{}")}
+        what = G.preview(a).removeprefix("Will ").rstrip(".")
+    except Exception:
+        what = row["type"]
+    at = h.local(from_iso(row["at"])).strftime("%H:%M") if row["at"] else "earlier"
+    return f"Done at {at}: {what}. Reply undo to revert."
+
+
+def _lock(s: Store, ch, now: datetime) -> bool:
+    """A 60-second lock on one DM, so the tick and the agent's claim_dm never answer the same message twice."""
+    v = s.switch(f"dm_lock:{ch}", "")
+    if v and utcnow() - from_iso(v) < timedelta(seconds=60):
+        return False
+    s.set_switch(f"dm_lock:{ch}", iso(utcnow()), "proactive-harness")
+    return True
+
+
+def _unlock(s: Store, ch) -> None:
+    s.set_switch(f"dm_lock:{ch}", "", "proactive-harness")
+
+
+def claim_dm(cfg: Config, agent: str, chat, *, text: str = "", user_id: str = "", adapters: dict | None = None,
+             now: datetime | None = None, wait: float = 10.0) -> dict:
+    """For an agent that shares the bot, before it does anything with a teammate's DM (one responder per message):
+    if the harness handles this message (a reply to its alert or summary, or one that matches open items), the
+    harness answers it here and returns {"handled": True}; the agent then stays silent and runs nothing.
+    {"handled": False}: the agent answers. text = the person's message; user_id = their chat id, if known."""
+    import time as _time
+    now = now or utcnow()
+    s, team = cfg.store, cfg.team
+    L.ensure(s)
+    if user_id and str(user_id) in team.by_chat:
+        names = [team.by_chat[str(user_id)]["name"]]
+    else:
+        since = iso(now - timedelta(days=8))
+        names = [r["person"] for r in s.db.execute("SELECT DISTINCT person FROM sent WHERE agent=? AND at>=?", (agent, since))]
+    norm = " ".join((text or "").split()).lower()
+    for name in names:
+        p = team.people.get(name)
+        if not p:
+            continue
+        ch = chat.open_dm(p["chat_id"])
+        mine = [m for m in chat.latest(ch, limit=5) if not m["bot"] and str(m["author_id"]) == str(p["chat_id"])]
+        target = next((m for m in mine if not norm or " ".join(m["content"].split()).lower() == norm), None)
+        if target is None:
+            continue
+        deadline = _time.monotonic() + wait
+        while not _lock(s, ch, now):
+            if _time.monotonic() > deadline:
+                return {"handled": False, "why": "the harness is busy with this DM"}
+            _time.sleep(0.5)
+        try:
+            done = s.switch(f"dm_handled:{target['id']}", "")
+            if done:
+                return {"handled": done == "harness", "why": "already answered by the harness" if done == "harness" else "not for the harness"}
+            if s.switch(f"thread_seen:{ch}", "") == "":  # first read here: start after the harness's first message in this DM
+                first = s.db.execute("SELECT MIN(CAST(message_id AS INTEGER)) FROM sent WHERE channel_id=?", (str(ch),)).fetchone()[0]
+                if first is None:
+                    return {"handled": False, "why": "the harness hasn't messaged this person here"}
+                s.set_switch(f"thread_seen:{ch}", str(first), "proactive-harness")
+            out = dm_reply(cfg, agent, name, chat, adapters, now)
+            if out.get("say"):
+                chat.dm(p["chat_id"], out["say"])
+                s.audit(agent, "said", None, {"to": name, "text": out["say"][:1900]})
+            return {"handled": s.switch(f"dm_handled:{target['id']}", "") == "harness"}
+        finally:
+            _unlock(s, ch)
+    return {"handled": False, "why": "no matching message"}
 
 
 
@@ -1006,12 +1115,20 @@ def _dm_one(cfg: Config, agent: str, p: dict, ch: str, m: dict, adapters, now) -
         explicit = bool(parsed.get("changes")) and not parsed.get("ask")
         if on_cal or explicit:  # "ok" only counts as a calibration answer right after the calibration DM
             if parsed.get("needs_person") or parsed.get("person") is None:
-                return WHICH
+                return "Whose line is that for?"
             parsed["self"] = not shadow
             if parsed.get("ask"):
                 s.set_switch(ck, json.dumps({k: v for k, v in parsed.items() if k != "ask"}), "proactive-harness")
                 return parsed["ask"]
             return L.apply_calibration(cfg, agent, parsed, now)
+
+    if DONE_Q.search(low):  # "did you do it?": answered from the ledger, never from the reason text
+        ref = reply["ref"] if reply is not None and reply["ref"] else None
+        if ref is None:
+            rows = s.db.execute("SELECT p.ref FROM pings p JOIN events e ON e.ref=p.ref WHERE p.agent=? AND p.channel_id=? "
+                                "AND e.status IN ('posted','snoozed','approved','digest_sent','done') ORDER BY p.posted_at DESC", (agent, ch)).fetchall()
+            ref = rows[0]["ref"] if len(rows) == 1 else None
+        return did_answer(s, ref, Hours(p))
 
     content, n = _digest_pick(text)
     cmd, _reason = L.split_reason(content)
@@ -1023,31 +1140,166 @@ def _dm_one(cfg: Config, agent: str, p: dict, ch: str, m: dict, adapters, now) -
     pr = understand(cmd, **kw)
     if pr.kind == "text":
         pr = understand(content, **kw)
-    a = L.open_ask(cfg, agent, ch, now) if pr.kind == "text" else None
-    if pr.kind == "text" and open_rows and a is None:
-        pr = understand(content, model=_model(cfg, agent, ""), **kw)
-    if pr.kind == "text":
-        return L.answer_ask(cfg, a, text, now) if a else None  # else a normal message: the agent answers it
-
-    ref = None
-    if reply is not None:
-        if reply["kind"] == "digest":
-            ref = _line_ref(s, reply["message_id"], n)
-            if ref is None:
-                return WHICH_LINE
-        elif reply["ref"] and not str(reply["ref"]).startswith(("CAL:", "RULE:")):
-            ref = reply["ref"]
-    elif n:
+    # which items this message is about: the digest or ping it replies to, else everything open in this DM
+    if reply is not None and reply["kind"] == "digest":
+        items = _digest_refs(s, reply["message_id"])
+    elif reply is not None and reply["ref"] and not str(reply["ref"]).startswith(("CAL:", "RULE:", "ASK:", "INTRO:")):
+        items = [reply["ref"]]
+    else:
+        items = [r["ref"] for r in open_rows]
+    items = [r for r in items if (s.event(r) or {"status": "x"})["status"] in ("posted", "snoozed", "approved", "digest_sent", "digest", "queued")]
+    pending = s.switch(f"pick:{ch}", "")
+    if pending:  # the answer to "which one?": apply the earlier request to what they pick now
+        s.set_switch(f"pick:{ch}", "", "proactive-harness")
+        st = json.loads(pending)
+        picked = pick_items(cfg, agent, text, st["refs"])
+        if picked:
+            if st.get("ack"):
+                return acknowledge(cfg, picked, now, Hours(p))
+            outs = [handle(cfg, agent, ch, dict(m, content=st["text"]), adapters, now, ref=r) for r in picked]
+            return "\n".join(o for o in outs if o) or None
+    if pr.kind == "text" and len(items) > 1 and not ACK.search(text):
+        # "the PO one later", "why the first one": find the item, then read what's left as the request
+        got = pick_items(cfg, agent, text, items) or []
+        if len(got) == 1:
+            drop = _words(item_label(cfg, got[0])) | {"the", "one", "wala", "waala", "vala", "wali", "first", "second", "third", "last",
+                                                       "1st", "2nd", "3rd", "pehla", "doosra", "top", "for", "of", "about", "item"}
+            rest = " ".join(w for w in re.findall(r"[\w%₹$€£.]+", content) if w.lower() not in drop
+                            and not (w.lower().endswith("s") and w.lower()[:-1] in drop))
+            pr2 = understand(rest, **kw)
+            if pr2.kind != "text":
+                return handle(cfg, agent, ch, dict(m, content=rest), adapters, now, ref=got[0])
+    ack_only = bool(ACK.search(text)) and pr.kind in ("text", "approve", "done", "go") and not (pr.change or {})
+    if pr.kind == "text" and not ack_only:
+        a = L.open_ask(cfg, agent, ch, now)
+        if open_rows and a is None:
+            pr = understand(content, model=_model(cfg, agent, ""), **kw)
+        if pr.kind == "text":
+            return L.answer_ask(cfg, a, text, now) if a else None  # else a normal message: the agent answers it
+    if not items:
+        return None
+    if len(items) == 1:
+        if ack_only and reply is None and pr.kind == "text":
+            return acknowledge(cfg, items, now, Hours(p))
+        return handle(cfg, agent, ch, dict(m, content=content), adapters, now, ref=items[0])
+    if n and reply is None:  # a number on its own refers to the last summary's lines (people still do this)
         d = s.db.execute("SELECT message_id FROM sent WHERE agent=? AND channel_id=? AND kind='digest' ORDER BY at DESC LIMIT 1", (agent, ch)).fetchone()
-        ref = _line_ref(s, d["message_id"] if d else None, n)
-    if ref is None:
-        if len(open_rows) == 1:
-            ref = open_rows[0]["ref"]
-        elif not open_rows:
-            return None
-        else:
-            return WHICH
-    return handle(cfg, agent, ch, dict(m, content=content), adapters, now, ref=ref)
+        picked = [_line_ref(s, d["message_id"] if d else None, n)]
+    elif n and reply is not None and reply["kind"] == "digest":
+        picked = [_line_ref(s, reply["message_id"], n)]
+    else:
+        picked = pick_items(cfg, agent, text, items)
+    picked = [r for r in (picked or []) if r]
+    if ack_only and (not picked or len(picked) == len(items)):
+        return acknowledge(cfg, items, now, Hours(p))  # "will check and take care": all of them
+    if not picked:
+        s.set_switch(f"pick:{ch}", json.dumps({"refs": items, "text": content, "ack": ack_only}), "proactive-harness")
+        return ask_which(cfg, items)
+    if ack_only:
+        return acknowledge(cfg, picked, now, Hours(p))
+    outs = [handle(cfg, agent, ch, dict(m, content=content), adapters, now, ref=r) for r in picked]
+    return "\n".join(o for o in outs if o) or None
+
+
+def _digest_refs(s: Store, message_id) -> list[str]:
+    row = s.db.execute("SELECT meta FROM sent WHERE message_id=?", (str(message_id),)).fetchone()
+    return [r for r in ((json.loads(row["meta"] or "{}").get("lines") or []) if row else []) if r]
+
+
+def item_label(cfg: Config, ref: str) -> str:
+    """A short plain name for an item, for asking back: 'Marketplace B sales', 'Marketplace B POs', 'Lamp X'. The
+    kind's type opening ("Data feed", "Ad") is left out: the name alone says which one."""
+    s = cfg.store
+    ev = s.event(ref)
+    if ev is None:
+        return ref
+    what = (json.loads(ev["action"] or "{}").get("what") or _comp(ev).get("what") or ev["summary"] or "").strip()
+    try:
+        from .sdk.findings import _join, type_prefix
+        pres = sorted(set(type_prefix(cfg, ev["kind"])) | ({_join(cfg, ev["kind"])} - {""}), key=len, reverse=True)
+    except Exception:
+        pres = []
+    for pre in pres:
+        if what.startswith(pre + " ") or what.startswith(pre + ":"):
+            what = what[len(pre):].lstrip(" :")
+            break
+    what = re.split(r"\s+(?:has|have|is|are|was|were|sells|runs out|got|lost|fell|rose|late)\b|[:;]|,(?!\d)|\.(?!\d)", what, maxsplit=1)[0].strip()
+    return short_name(what)
+
+
+def short_name(t: str, n: int = 40) -> str:
+    t = " ".join(t.split())
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0]
+
+
+def _words(t: str) -> set:
+    w = {x for x in re.findall(r"[a-z0-9]+", (t or "").lower()) if x not in _STOP_WORDS}
+    return w | {x[:-1] for x in w if x.endswith("s") and len(x) > 2}
+
+
+def pick_items(cfg: Config, agent: str, text: str, refs: list[str]) -> list[str] | None:
+    """Which of these items a reply means, by its words: 'both'/'dono' -> all; 'the first one'; or the item whose
+    name it mentions ('the PO one'); else the agent's model with the item names as context. None = still unclear."""
+    if not refs:
+        return None
+    low = (text or "").lower()
+    if BOTH.search(low):
+        return list(refs)
+    for i, rx in ORDINALS.items():
+        if re.search(rf"\b(?:{rx})\b", low) and i < len(refs):
+            return [refs[i]]
+    labels = {r: item_label(cfg, r) for r in refs}
+    said = _words(low) - _INTENT_WORDS  # "later" picks no item, even one named "Pay Later B"
+    hits = [r for r, lab in labels.items() if said & (_words(lab) - _words(" ".join(v for k, v in labels.items() if k != r)))]
+    if len(hits) == 1:
+        return hits
+    model = _pick_model(cfg, agent)
+    if model:
+        got = model(text, [(str(i + 1), labels[r]) for i, r in enumerate(refs)])
+        if got == "all":
+            return list(refs)
+        if isinstance(got, list):
+            idx = [int(x) - 1 for x in got if str(x).isdigit() and 0 < int(x) <= len(refs)]
+            if idx:
+                return [refs[i] for i in idx]
+    return None
+
+
+def ask_which(cfg: Config, refs: list[str]) -> str:
+    """Asked back once, naturally, naming the items: 'The Marketplace B sales one, the Marketplace B POs one, or both?'"""
+    labs = [item_label(cfg, r) for r in refs][:4]
+    if len(labs) == 2:
+        return f"The {labs[0]} one, the {labs[1]} one, or both?"
+    return "Which one: " + ", ".join(f"the {x} one" for x in labs[:-1]) + f" or the {labs[-1]} one?"
+
+
+def _stale_kind(cfg: Config, kind: str) -> bool:
+    return kind.startswith(STALE_KINDS + tuple(cfg.raw.get("stale_kinds") or ()))
+
+
+def acknowledge(cfg: Config, refs: list[str], now: datetime, h) -> str:
+    """'Will check and take care' covers every item it answers: reminders stop, the watching goes on, each item gets one
+    closing line when it clears, and is raised once more if it's still open two days later."""
+    s = cfg.store
+    stale = all(_stale_kind(cfg, (s.event(r) or {"kind": ""})["kind"]) for r in refs)
+    for r in refs:
+        if s.ping(r):
+            s.db.execute("UPDATE pings SET last_reply_at=? WHERE ref=? AND last_reply_at IS NULL", (iso(now), r))
+        s.set_switch(f"ack:{r}", iso(now), "proactive-harness")
+        s.clear_timers(r)
+        s.timer(r, "ack_recheck", now + timedelta(days=2))
+        s.audit("proactive-harness", "acknowledged", r, {})
+    if stale:
+        return "Thanks. I'll tell you when they're updating again." if len(refs) > 1 else "Thanks. I'll tell you when it's updating again."
+    return "Thanks. I'll keep watching and tell you when these clear." if len(refs) > 1 else "Thanks. I'll keep watching and tell you when it clears."
+
+
+def _pick_model(cfg: Config, agent: str):
+    c = (cfg.agents.get(agent) or {}).get("classifier") or cfg.raw.get("classifier")
+    if not c or not c.get("command"):
+        return None
+    from .replies import pick_model
+    return pick_model([x.replace("{agent}", agent) for x in c["command"]], timeout=float(c.get("timeout", 30)))
 
 
 def _model(cfg: Config, agent: str, suggestion: str):
@@ -1082,20 +1334,20 @@ def _confirm_question(ev, parts: dict, typed: dict | None, pr: Parsed, owner: di
         if typed:
             act = _apply_change(typed, pr.change) if pr.change else typed
             pv = G.preview(act).removeprefix("Will ").rstrip(".")
-            return f"{pv[:1].upper() + pv[1:]} now? yes / no"
+            return f"{pv[:1].upper() + pv[1:]} now?"
         do = C._clean(parts.get("do") or "go ahead with this").rstrip(".")
         extra = ""
         if pr.change:
             v = pr.change.get("pct")
             extra = f" ({v:g}%)" if v is not None else f" ({(pr.change.get('to') or pr.change.get('qty')):g})"
-        return f"{do[0].upper() + do[1:]}{extra}? yes / no"
+        return f"{do[0].upper() + do[1:]}{extra}?"
     if pr.kind == "later":
-        return f"Snooze this till {Hours(owner).local(pr.until).strftime('%a %H:%M')}? yes / no"
+        return f"Snooze this till {Hours(owner).local(pr.until).strftime('%a %H:%M')}?"
     if pr.kind in ("stop", "stop_kind"):
-        return "Drop this one? yes / no"
+        return "Drop this one?"
     if pr.kind == "done":
-        return "Mark this done? yes / no"
-    return "Did you mean yes? yes / no"
+        return "Mark this done?"
+    return "Shall I go ahead?"
 
 
 def _after_action(s: Store, ev, now: datetime):
@@ -1127,7 +1379,7 @@ def due_tick(cfg: Config, agent: str, now: datetime | None = None) -> int:
     timers = [t for t in s.due_timers(now) if (s.event(t["ref"]) or {"agent": None})["agent"] == agent]
     # catch-up after downtime: what came due while the service was down goes once, in order, as ONE numbered
     # message per person (never a flood); on-time timers go one by one as usual
-    late = [t for t in timers if from_iso(t["due"]) < now - timedelta(minutes=10)]
+    late = [t for t in timers if from_iso(t["due"]) < now - timedelta(minutes=10) and t["kind"] != "ack_recheck"]
     by_owner: dict[str, list] = {}
     for t in late:
         by_owner.setdefault(s.event(t["ref"])["owner"], []).append(t)
@@ -1155,6 +1407,15 @@ def due_tick(cfg: Config, agent: str, now: datetime | None = None) -> int:
         ev = s.event(t["ref"])
         owner = team.people[ev["owner"]]
         parts = json.loads(ev["action"] or "{}")
+        if t["kind"] == "ack_recheck":  # acknowledged two days ago and still open: raised once more, then left
+            s.db.execute("UPDATE timers SET done_at=? WHERE id=?", (iso(now), t["id"]))
+            if ev["status"] in ("resolved", "dismissed", "done", "expired", "dropped"):
+                continue
+            at = s.switch(f"ack:{ev['ref']}", "")
+            text = _remind_text(ev, posted=from_iso(at) if at else None, now=now, h=Hours(owner))
+            s.queue(agent=agent, ref=ev["ref"], kind="remind", owner=ev["owner"], text=text, not_before=Hours(owner).out_of_quiet(now))
+            n += 1
+            continue
         if t["kind"] == "snooze":
             if ev["status"] in ("resolved", "dismissed", "done"):
                 text = f"This cleared on its own while snoozed: {_short_what(ev)}."
@@ -1357,7 +1618,8 @@ def close_resolved(cfg: Config, agent: str, refs: list[str], now: datetime | Non
     n = 0
     for ref in refs:
         p, ev = s.ping(ref), s.event(ref)
-        if p is None or ev is None or p["last_reply_at"] is not None or ev["status"] != "resolved":
+        acked = bool(s.switch(f"ack:{ref}", ""))  # "will check": they still hear once when it clears
+        if p is None or ev is None or (p["last_reply_at"] is not None and not acked) or ev["status"] != "resolved":
             continue
         text = _comp(ev).get("closed")
         if not text:

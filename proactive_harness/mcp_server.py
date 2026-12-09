@@ -3,8 +3,8 @@
     proactive-harness mcp --agent marketing [--config path/to/harness.json]
 
 Register it in your agent the way it registers MCP servers (docs/agents-any.md); `proactive-harness connect hermes`
-does it for Hermes profiles. Tools: pending_events, event, add_event, submit, propose_action, dm_reply, recent_pings,
-team, my_rules, and the interview tools. Every tool is scoped to the agent this server was started for: an agent
+does it for Hermes profiles. Tools: pending_events, event, add_event, submit, propose_action, claim_dm, dm_reply,
+recent_pings, team, is_harness_message, my_rules, and the interview tools. Every tool is scoped to the agent this server was started for: an agent
 can't submit for another agent's event.
 """
 from __future__ import annotations
@@ -74,6 +74,12 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"watch_id": {"type": "integer"}}, "required": ["watch_id"]}},
     {"name": "list_watches", "description": "Active watches (default layer + personal) for one person or all; watchers evaluate personal ones and post events with kind watch.<id>.",
      "inputSchema": {"type": "object", "properties": {"person": {"type": "string"}}}},
+    {"name": "claim_dm", "description": (
+        "Call this FIRST for every direct message from a teammate (not an @mention question to you). text = their message; "
+        "user_id = their chat id, if you have it. One responder per message: if it returns handled: true, the harness has "
+        "already answered: reply with exactly [SILENT] and do nothing else (no other tools, no investigation, no commands). "
+        "If handled: false, answer normally.")
+     , "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}, "user_id": {"type": "string"}}, "additionalProperties": False}},
     {"name": "dm_reply", "description": (
         "DM delivery only: when a teammate replies to your DM and the message looks like a ping reply (go, later, why, stop, done, undo, a ref like F17), "
         "call this with their team.md name. Send exactly the returned `say`. If `say` is null, answer them normally.")
@@ -132,6 +138,12 @@ def call(cfg: Config, agent: str, name: str, args: dict):
         # steps. DM-only agents (finance) have no local write actions. Shadow mode: cfg.chat() can only read the
         # shadow user's DM.
         return dm_reply(cfg, agent, args["person"], cfg.chat(agent), {})
+    if name == "claim_dm":
+        from proactive_harness.ops import claim_dm
+        if cfg.shadow_to:
+            return {"handled": False, "why": "shadow mode: the harness answers the shadow DM itself"}
+        # as with dm_reply: never live writes from inside the agent's process; a "go" here hands over steps
+        return claim_dm(cfg, agent, cfg.chat(agent), text=args.get("text", ""), user_id=str(args.get("user_id") or ""), adapters={})
     if name == "propose_action":
         return propose(cfg, agent, args)
     if name == "recent_pings":

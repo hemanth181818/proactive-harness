@@ -460,7 +460,7 @@ def understand_calibration(cfg, agent: str, text: str, people: list[str], hint: 
         q = q[:1].upper() + q[1:]
         if req:
             q += f", and {req} (I don't do that yet, so I'd add it)"
-        out["ask"] = q + "? yes / no"
+        out["ask"] = q + "?"
     else:
         what = "track that" if req.startswith("also watch") else "do that"
         out["ask"] = f"You want me to {req}? I don't {what} yet. Should I add it?"

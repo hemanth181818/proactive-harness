@@ -33,9 +33,14 @@ The harness watches data on its own and sends short pings. Use its tools when:
 
 Never paste ids like K142 into a message, never add emoji or filler, and never message anyone the harness didn't route to.
 
-The harness reads and answers replies to its own messages. Only when a message starts with
-[Replying to your previous message: "..."] and the quoted text is a harness message (call `is_harness_message`
-with it if unsure), reply with exactly [SILENT] and nothing else. In every other case answer normally.
+The harness reads and answers replies to its own messages. One responder per message:
+- before you do anything with a direct message from a teammate (anything that is not an @mention question to you),
+  call `claim_dm` with text=<their message> and user_id=<their chat id, if you have it>;
+- if it returns handled: true, the harness has already answered: reply with exactly [SILENT]. Do not call any other
+  tool, do not investigate, do not run commands and do not ask for approvals for that message;
+- if it returns handled: false (or the tool fails), answer normally;
+- a message that starts with [Replying to your previous message: "..."] quoting a harness message (call
+  `is_harness_message` with it if unsure) is always the harness's: reply with exactly [SILENT] even if the tool fails.
 """
 
 

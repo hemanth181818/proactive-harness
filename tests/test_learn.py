@@ -149,17 +149,17 @@ class NoRefs(unittest.TestCase):
         mid_a = self.cfg.store.ping(a)["message_id"]
         ch = "DM" + ASHA
         self.d.say(ch, ASHA, "later")
-        self.assertEqual(dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"], "Reply to the one you mean and I'll take it from there.")
+        self.assertEqual(dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"], "The Marketplace B payout for 25 Nov one, the Pay Later B payout for 26 Nov one, or both?")
         self.d.say(ch, ASHA, "later", reply_to=mid_a)
         self.assertTrue(dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"].startswith("Ok, back on this"))
         self.assertEqual(self.cfg.store.event(a)["status"], "snoozed")
         self.assertEqual(self.cfg.store.event(b)["status"], "posted")
         self.d.say(ch, ASHA, "go")  # a and b are both still open (snoozed counts): a go is never guessed
-        self.assertEqual(dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"], "Reply to the one you mean and I'll take it from there.")
+        self.assertEqual(dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"], "The Marketplace B payout for 25 Nov one, the Pay Later B payout for 26 Nov one, or both?")
         self.d.say(ch, ASHA, "go", reply_to=self.cfg.store.ping(b)["message_id"])
         self.assertIn("Over to you", dm_reply(self.cfg, "finance", "Asha", self.d, {}, self.n)["say"])
 
-    def test_digest_lines_are_numbered_and_later_2_works(self):
+    def test_digest_lines_are_numbered_and_replies_are_read_by_meaning(self):
         refs = []
         for i, w in enumerate(["Pay Later B ₹1,200 late", "Gateway C ₹3,400 late", "COD ₹5,600 late"]):
             r = ev(self.cfg, "finance.recon_gap", f"d{i}", self.n)
@@ -172,14 +172,15 @@ class NoRefs(unittest.TestCase):
         self.assertTrue(t.endswith("\n3. COD ₹5,600 late"))  # no footer
         self.assertFalse(any(r in t for r in refs))
         ch = "DM" + ASHA
-        self.d.say(ch, ASHA, "later 2")
+        self.d.say(ch, ASHA, "the Gateway C one later")
         self.assertTrue(dm_reply(self.cfg, "finance", "Asha", self.d, {}, at(8, 11, 5))["say"].startswith("Ok, back on this"))
         self.assertEqual(self.cfg.store.event(refs[1])["status"], "snoozed")
         mid = self.cfg.store.ping(refs[2])["message_id"]
-        self.d.say(ch, ASHA, "why 3", reply_to=mid)
+        self.d.say(ch, ASHA, "why the COD one", reply_to=mid)
         self.assertEqual(dm_reply(self.cfg, "finance", "Asha", self.d, {}, at(8, 11, 6))["say"], "COD ₹5,600 late")  # never the internal summary
         self.d.say(ch, ASHA, "later", reply_to=mid)
-        self.assertEqual(dm_reply(self.cfg, "finance", "Asha", self.d, {}, at(8, 11, 7))["say"], "Which line? Reply with its number, e.g. later 2 or why 3.")
+        self.assertEqual(dm_reply(self.cfg, "finance", "Asha", self.d, {}, at(8, 11, 7))["say"],
+                         "Which one: the Pay Later B ₹1,200 one, the Gateway C ₹3,400 one or the COD ₹5,600 one?")  # asked naturally, no syntax
 
     def test_attachment_rides_with_the_ping(self):
         att = {"title": "Open the ad in Ads Manager", "link": "https://adsmanager.facebook.com/x", "image_url": "https://example.com/a.jpg"}
@@ -318,7 +319,7 @@ class Loop(unittest.TestCase):
         sam = cfg.store.db.execute("SELECT message_id FROM sent WHERE kind='calibration' AND person='Mina'").fetchone()[0]
         raw.say("DM" + TARA, TARA, "ok all")
         shadow_replies(cfg, "marketing", d, {}, n)
-        self.assertEqual(raw.sent[-1][1], "[test reply]\nReply to the one you mean and I'll take it from there.")
+        self.assertEqual(raw.sent[-1][1], "[test reply]\nWhose line is that for?")
         raw.say("DM" + TARA, TARA, "roas band 2", reply_to=sam)
         shadow_replies(cfg, "marketing", d, {}, n)
         self.assertEqual(raw.sent[-1][1], "[test reply]\nSaved for Mina: ROAS spread at 2, from the next check.")

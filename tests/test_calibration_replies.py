@@ -70,7 +70,7 @@ class Table(unittest.TestCase):
             return {"line": "amazon_ads.spend_cap.cap", "value": 55000, "confidence": 0.9}
         r = L.understand_calibration(filled_cfg(), "marketing", "push the daily one a bit higher, like 55", ["Ravi"], model=model)
         self.assertIn("amazon_ads.spend_cap.cap: spend alert, now ₹40,000", seen[0])
-        self.assertEqual(r["ask"], "Change the spend alert to ₹55,000? yes / no")
+        self.assertEqual(r["ask"], "Change the spend alert to ₹55,000?")
 
     def test_model_restates_an_out_of_scope_ask(self):
         r = L.understand_calibration(filled_cfg(), "marketing", "can you keep tabs on the marketplace b side too", ["Ravi"],
@@ -88,16 +88,16 @@ OUT = [
     ("watch myntra stock too", S, "also watch myntra stock", [], False, "You want me to also watch myntra stock? I don't track that yet. Should I add it?"),
     ("ok, and also track RTO rates", S, "also watch rto rates", [], True, "You want me to also watch rto rates? I don't track that yet. Should I add it?"),
     ("all fine but make spend 50k and also watch returns", K, "also watch returns", [("amazon_ads.spend_cap", "cap", 50000.0)], True,
-     "Change the spend alert to ₹50,000 and keep the rest as they are, and also watch returns (I don't do that yet, so I'd add it)? yes / no"),
+     "Change the spend alert to ₹50,000 and keep the rest as they are, and also watch returns (I don't do that yet, so I'd add it)?"),
     ("bleeder 1500, also watch marketplace b ads", K, "also watch marketplace b ads", [("amazon_ads.bleeder", "min_spend", 1500.0)], False,
-     "Change the losing-money line to ₹1,500, and also watch marketplace b ads (I don't do that yet, so I'd add it)? yes / no"),
-    ("warn 45k", K, None, [("amazon_ads.spend_cap", "cap", 45000.0)], False, "Change the spend alert to ₹45,000? yes / no"),
-    ("red 60k", K, None, [("amazon_ads.spend_cap", "red", 60000.0)], False, "Change the urgent line to ₹60,000? yes / no"),
+     "Change the losing-money line to ₹1,500, and also watch marketplace b ads (I don't do that yet, so I'd add it)?"),
+    ("warn 45k", K, None, [("amazon_ads.spend_cap", "cap", 45000.0)], False, "Change the spend alert to ₹45,000?"),
+    ("red 60k", K, None, [("amazon_ads.spend_cap", "red", 60000.0)], False, "Change the urgent line to ₹60,000?"),
     ("returns above 5%", S, "also watch returns above 5%", [], False,
      "You want me to also watch returns above 5%? I don't track that yet. Should I add it?"),
     ("refunds over 2k", K, "also watch refunds over 2k", [], False, "You want me to also watch refunds over 2k? I don't track that yet. Should I add it?"),
     ("csat below 4", S, "also watch csat below 4", [], False, "You want me to also watch csat below 4? I don't track that yet. Should I add it?"),
-    ("sales above 40%", S, None, [("supply.drr_vs_bau", "surge_pct", 40.0)], False, "Change the surge line to 40%? yes / no"),
+    ("sales above 40%", S, None, [("supply.drr_vs_bau", "surge_pct", 40.0)], False, "Change the surge line to 40%?"),
 ]
 
 
@@ -138,7 +138,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(L.get(self.cfg, "amazon_ads.spend_cap", "cap", "Ravi"), (50000.0, "confirmed"))
 
     def test_unsure_change_is_asked_back_once(self):
-        self.assertEqual(self.say(RAVI, "marketing", "Ravi", "warn 50k"), "Change the spend alert to ₹50,000? yes / no")
+        self.assertEqual(self.say(RAVI, "marketing", "Ravi", "warn 50k"), "Change the spend alert to ₹50,000?")
         self.assertEqual(L.get(self.cfg, "amazon_ads.spend_cap", "cap", "Ravi")[0], 40000)  # nothing saved yet
         self.assertEqual(self.say(RAVI, "marketing", "Ravi", "haan", 2), "Saved: spend alert at ₹50,000, from the next check.")
         self.assertEqual(L.get(self.cfg, "amazon_ads.spend_cap", "cap", "Ravi"), (50000.0, "confirmed"))
@@ -160,7 +160,7 @@ class Flow(unittest.TestCase):
         self.assertEqual((st["status"], st["step"], st["draft"]), ("open", 1, {"what": "also watch marketplace b ads"}))
 
     def test_mixed_reply_applies_only_after_one_yes(self):
-        self.assertTrue(self.say(RAVI, "marketing", "Ravi", "all fine but make spend 50k and also watch returns").endswith("? yes / no"))
+        self.assertTrue(self.say(RAVI, "marketing", "Ravi", "all fine but make spend 50k and also watch returns").endswith("?"))
         self.assertEqual(L.get(self.cfg, "amazon_ads.spend_cap", "cap", "Ravi")[0], 40000)  # nothing yet
         out = self.say(RAVI, "marketing", "Ravi", "yes", 2).split("\n")
         self.assertEqual(out[0], "Saved: spend alert at ₹50,000, from the next check. The rest stay as they are.")

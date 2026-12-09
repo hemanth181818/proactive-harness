@@ -216,6 +216,30 @@ The lines (id: what it is, now):
 The reply (may be English or Hinglish): %s"""
 
 
+PICK_PROMPT = """A team member replied to a message listing these items. Which item(s) do they mean?
+Reply with ONE line of JSON and nothing else: {"items": ["<number>", ...] or "all" or null, "confidence": 0.0-1.0}
+Use null when the reply doesn't say which. The items:
+%s
+The reply (may be English or Hinglish): %s"""
+
+
+def pick_model(command: list, *, timeout: float = 30):
+    """One bounded call: (reply text, [(number, item name)]) -> ["1", ...] | "all" | None. Under 0.7 confidence,
+    a failure, a timeout or anything that is not that JSON -> None (the person is asked back instead)."""
+    def call(text: str, items: list):
+        try:
+            p = _subprocess.run(command, input=PICK_PROMPT % ("\n".join(f"{i}: {lab}" for i, lab in items), text[:400]),
+                                capture_output=True, text=True, timeout=timeout, encoding="utf-8")
+            m = re.search(r"\{.*\}", p.stdout or "", re.S)
+            out = _json.loads(m.group(0)) if m else {}
+            if not isinstance(out, dict) or float(out.get("confidence") or 0) < 0.7:
+                return None
+            return out.get("items")
+        except Exception:
+            return None
+    return call
+
+
 def calibration_model(command: list, *, timeout: float = 30):
     """Same bounded call as classify_with_model, for calibration replies. Returns (text, choices) -> dict|None."""
     def call(text: str, choices: str):

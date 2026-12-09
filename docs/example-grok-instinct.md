@@ -22,7 +22,7 @@ Pick one:
 - **If it speaks MCP**, register `proactive-harness --config <path> mcp --agent assistant` as an MCP server.
 - **If not**, use the HTTP API: `proactive-harness serve --http 8787` and calls such as `POST /events` and `POST /reply` with the bearer token.
 
-Both are in [agents-any.md](agents-any.md). Add the silence rule to the assistant's instructions if it shares the token: on a reply to a harness message (check with `is_harness_message`), say nothing (`[SILENT]`).
+Both are in [agents-any.md](agents-any.md). Add the one-responder rule to the assistant's instructions if it shares the token: call `claim_dm` first for every direct message and say nothing (`[SILENT]`) when it returns `handled: true`; on a reply to a harness message (check with `is_harness_message`), always say nothing.
 
 This step is optional. Without it the harness still watches, pings and handles replies; the assistant just cannot add events or propose changes.
 

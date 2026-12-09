@@ -113,7 +113,7 @@ class OnWrites(unittest.TestCase):
         n = at(7, 11)
         ref, tid = self.ping(n)
         out = self.say(tid, "10% maybe?", n + timedelta(minutes=1))
-        self.assertEqual(out, "Set Ad set B daily budget: ₹12,000 → ₹10,800 now? yes / no")
+        self.assertEqual(out, "Set Ad set B daily budget: ₹12,000 → ₹10,800 now?")
         self.assertEqual(self.meta.writes, 0)
         out = self.say(tid, "yes", n + timedelta(minutes=2))
         self.assertEqual(self.meta.writes, 1)
@@ -147,7 +147,7 @@ class OnWrites(unittest.TestCase):
         tid = s.ping(ref)["thread_id"]
         self.d.say(tid, A_ID, "maybe 20% less spend?")
         process_threads(self.cfg, "marketing", self.d, {}, n + timedelta(minutes=1))
-        self.assertEqual(self.d.posted[-1][1], "Swap in a new creative (20%)? yes / no")
+        self.assertEqual(self.d.posted[-1][1], "Swap in a new creative (20%)?")
         self.d.say(tid, A_ID, "no")
         process_threads(self.cfg, "marketing", self.d, {}, n + timedelta(minutes=2))
         self.assertEqual(self.d.posted[-1][1], "Ok, leaving it.")

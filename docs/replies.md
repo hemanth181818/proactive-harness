@@ -4,10 +4,15 @@ People answer in their own words. The harness works out which message a reply is
 
 ## Which message a reply is about
 
-1. The message it replies to (the platform's reply or thread), if any.
-2. A number on a digest: "later 2", "why 3", "yes 1" pick that line.
-3. Otherwise, the only open item in that DM.
-4. With several open and no reply-to: "Which one? Reply to that message." A yes is never guessed between several.
+No message ever teaches reply syntax. Replies are read by meaning:
+
+1. The items a reply can be about: the message it replies to (the platform's reply or thread), if any; for a digest, every line in it. Otherwise, every open item in that DM.
+2. An acknowledgement ("sure, will check and take care", "on it", "haan dono dekh leta hoon") covers every item in the message. The reminders stop, the watching goes on, each item gets one closing line when it clears, and one still open two days later is raised once more. A stale-data item answers "Thanks. I'll tell you when it's updating again."; anything else "Thanks. I'll keep watching and tell you when it clears." (`stale_kinds` in `harness.json` adds kinds to the first group).
+3. A reply aimed at one item is matched by its words: "both", "all", "dono" mean all of them; "the first one", "the last one" pick by position; "the PO one later" picks the item whose name has words no other item has, and the rest of the reply ("later") is the request. If the words don't settle it and a `classifier` is set, the agent's model gets one bounded call with the item names (below).
+4. Only if it is still unclear is the person asked back once, naming the items: "The Marketplace B sales one, the Marketplace B POs one, or both?" Their answer ("both", "the sales one") applies the earlier request. A yes is never guessed between several.
+5. A message the harness can't place is left for the agent to answer as a normal message; the harness never replies with a lesson in how to reply.
+
+"Did you do it?" (also "kar diya?", "ho gaya kya?") is answered from the action ledger: what ran for that item and when, or "No, I haven't changed anything; I only change things after your yes."
 
 A message that starts by @mentioning the bot is a question for the agent, not a reply.
 
@@ -46,9 +51,11 @@ Amounts are read with or without a symbol: `$`, `€`, `£`, `₹`, `rs`, `inr`,
 Every reading has a confidence. Strict words and clear phrases act at once. Anything under 0.85 gets one question before anything happens:
 
 ```
-Pause the ad for today? yes / no
-Snooze this till Tue 10:00? yes / no
+Pause the ad for today?
+Snooze this till Tue 10:00?
 ```
+
+Questions end with "?" only; they never spell out the possible answers.
 
 A clear yes then runs exactly what was asked. A no answers "Ok, leaving it." Anything else does nothing.
 
@@ -61,7 +68,8 @@ A clear yes then runs exactly what was asked. A no answers "Ok, leaving it." Any
 | why | the evidence lines, plus up to two notes from other agents |
 | no | "Ok, dropped." The first time for an item it also asks "What should I watch instead, or what was off?" and records the answer. |
 | no, with a reason ("no, too small") | "Ok, dropped. Noted why." The reason is kept for learning. |
-| stop these | "Ok, no more ... pings for you. Reply undo stop to bring them back." |
+| stop these | "Ok, no more ... pings for you. Tell me any time if you want them back." |
+| an acknowledgement | "Thanks. I'll keep watching and tell you when it clears." (for stale data: "... when it's updating again.") |
 | done | "Noted. I'll check the result tomorrow and in a week." |
 | later | "Ok, back on this Tue 10:00." A red item snoozed twice goes to the owner's manager: "This one is red and Asha has snoozed it twice. Can you take it or nudge Asha?" |
 | undo | puts the last change back, if it can |
@@ -128,11 +136,12 @@ The command gets a short prompt on stdin with the reply (up to 400 characters) a
 {"intent": "approve", "change": null, "confidence": 0.8}
 ```
 
-`intent` is `approve`, `approve_with_change`, `snooze`, `question`, `decline`, `done`, `undo` or `other`. `change` is null or `{"pct"}`, `{"to"}` or `{"qty"}`. For calibration replies the same command gets a list of the person's lines and answers `{"line", "value", "request", "confidence"}`.
+`intent` is `approve`, `approve_with_change`, `snooze`, `question`, `decline`, `done`, `undo` or `other`. `change` is null or `{"pct"}`, `{"to"}` or `{"qty"}`. For calibration replies the same command gets a list of the person's lines and answers `{"line", "value", "request", "confidence"}`. To tell which item a reply means, it gets the numbered item names and answers `{"items": ["2"] | "all" | null, "confidence"}`; under 0.7 the person is asked back instead.
 
 Rules that hold whatever the model says:
 
 - a failure, a timeout or anything that is not that JSON means "not understood", and nothing happens;
 - a model's yes or undo is always asked back once;
 - a model's reading of a calibration reply is always asked back once;
+- a model only says which item a reply means; what the reply asks for is still read by the phrase layer;
 - the text people receive is always written by the composer, never by the model.

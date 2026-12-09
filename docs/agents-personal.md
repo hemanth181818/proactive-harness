@@ -72,6 +72,7 @@ The tools a personal assistant uses most ([agents-any.md](agents-any.md) has the
 | `save_watch`, `list_watches`, `stop_watch` | you say "watch the price of the rain jacket" or "stop watching it" in chat |
 | `watch_checked` | after the assistant checks a due watch (and called `add_event` with kind `watch.<id>` if it held) |
 | `add_event`, then `submit` | the assistant noticed something itself; its model writes the three lines, and the composer checks them |
+| `claim_dm` | first, for every message you send the assistant directly: `handled: true` means the harness answered and the assistant stays silent |
 | `dm_reply` | relay mode: you replied in your DM |
 | `is_harness_message` | to tell whether a message you replied to came from the harness |
 | `my_rules` | "what have you learned about me" |
@@ -80,9 +81,9 @@ The tools a personal assistant uses most ([agents-any.md](agents-any.md) has the
 
 ## 5. The silence rule
 
-When you reply to a harness message, the harness answers it. If the assistant also reads that chat, it must not answer the same message. Give it this rule:
+When you reply to a harness message, the harness answers it. If the assistant also reads that chat, it must not answer the same message: one responder per message. Give it this rule:
 
-> When a message is a reply to a message the harness sent (call `is_harness_message` with the quoted text or its message id if unsure), reply with exactly `[SILENT]` and nothing else, or send nothing. In every other case answer normally.
+> Before you do anything with a direct message from a teammate (anything that is not an @mention question to you), call `claim_dm` with `text` = their message and `user_id` = their chat id, if you have it. If it returns `handled: true`, the harness has already answered: reply with exactly `[SILENT]` and nothing else. Do not call any other tool, investigate, run commands or ask for approvals for that message. If it returns `handled: false` (or the tool fails), answer normally. A message that is a reply to a message the harness sent (call `is_harness_message` with the quoted text or its message id if unsure) is always the harness's: `[SILENT]`, even if the tool fails.
 
 `[SILENT]` is for hosts that always post something; use your host's own way of not replying if it has one. With its own bot token for the harness, the two never see each other's replies and the rule is not needed.
 

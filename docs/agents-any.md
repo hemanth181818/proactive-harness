@@ -39,6 +39,7 @@ It speaks MCP over stdio (JSON-RPC 2.0, protocol `2025-06-18`). A typical client
 | `add_event` | `kind`, `entity`, `severity` (`red`, `amber`, `green`, `info`), `band`, `summary`; optional `metric`, `value`, `direction` (`down_bad`, `up_bad`) | record a fact the agent saw. The owner comes from the team file. |
 | `submit` | `ref`, `decision` (`ping`, `digest`, `drop`); optional `what`, `why`, `do`, `action`, `evidence`, `steps` | the decision on an event. The composer checks it; `{"ok": false, "problems": [...]}` means fix each problem and call again. |
 | `propose_action` | `action` (`{type, label, params}`), `approver`, `reason`; optional `steps` | a change someone asked for. The harness sends the preview to the approver, checks the limits, and runs it only on their yes. The type must be in `actions.json`. |
+| `claim_dm` | `text`; optional `user_id` | call first for every direct message from a teammate: `{"handled": true}` means the harness has answered it and your agent must stay silent and run nothing; `{"handled": false}` means answer normally (one responder per message) |
 | `dm_reply` | `person` | the person replied in their DM: returns `{"say": text}` to send back, or `{"say": null}` when the message was not for the harness |
 | `recent_pings` | | this agent's 30 most recent pings, with status |
 | `team` | | the team file as data |
@@ -71,6 +72,7 @@ or together with the service: `proactive-harness serve --http 8787`. It binds to
 | `POST /events` | `{"agent", "kind", "entity", "severity", "band", "summary", ...}` | same as `add_event` |
 | `POST /submit` | `{"agent", "ref", "decision", "what", "why", "do", ...}` | same as `submit` |
 | `POST /reply` | `{"agent", "person"}` | same as `dm_reply`: `{"say": ...}` |
+| `POST /claim` | `{"agent", "text", "user_id"}` | same as `claim_dm`: `{"handled": ...}` |
 | `POST /call/<tool>` | `{"agent", ...arguments}` | any MCP tool by name |
 | `GET`, `POST /whatsapp/webhook` | | see [chat-whatsapp.md](chat-whatsapp.md) |
 
@@ -99,9 +101,11 @@ Also for agents without MCP, or for scripts:
 
 When a person replies to a harness message, the harness answers it. Your agent must not answer the same message too.
 
-- **Default (`read_replies: harness`).** The harness reads each person's DM with the agent's bot and answers replies to its own messages: yes, later, why, calibration answers, "my rules", "stop all". Anything else is left for your agent. If your agent also reads that DM, it must stay silent on replies to harness messages. Give it this rule:
+- **Default (`read_replies: harness`).** The harness reads each person's DM with the agent's bot and answers replies to its own messages: yes, later, why, calibration answers, "my rules", "stop all". Anything else is left for your agent. If your agent also reads that DM, one responder answers each message. Give it this rule:
 
-  > When a message is a reply to a message the harness sent (call `is_harness_message` with the quoted text or its message id if unsure), reply with exactly `[SILENT]` and nothing else, or send nothing. In every other case answer normally.
+  > Before you do anything with a direct message from a teammate (anything that is not an @mention question to you), call `claim_dm` with `text` = their message and `user_id` = their chat id, if you have it. If it returns `handled: true`, the harness has already answered: reply with exactly `[SILENT]` and nothing else. Do not call any other tool, investigate, run commands or ask for approvals for that message. If it returns `handled: false` (or the tool fails), answer normally. A message that is a reply to a message the harness sent (call `is_harness_message` with the quoted text or its message id if unsure) is always the harness's: `[SILENT]`, even if the tool fails.
+
+  `claim_dm` answers the message itself when it is for the harness (a reply to its alert or summary, or one that matches open items), under the same per-DM lock the harness's own DM reading uses, and marks the message so neither answers it twice.
 
   `[SILENT]` is the convention for agent hosts that always post something; use your host's own way of not replying if it has one.
 

@@ -94,7 +94,7 @@ def make_server(cfg_path: str, host: str = "127.0.0.1", port: int = 8787) -> Thr
             if not agent or agent not in cfg.agents:
                 return self._send(400, {"error": "agent missing or not in harness.json"})
             from ..mcp_server import call
-            route = {"/events": "add_event", "/submit": "submit", "/reply": "dm_reply"}
+            route = {"/events": "add_event", "/submit": "submit", "/reply": "dm_reply", "/claim": "claim_dm"}
             tool = route.get(u.path) or (u.path[len("/call/"):] if u.path.startswith("/call/") else None)
             if not tool:
                 return self._send(404, {"error": "not found"})

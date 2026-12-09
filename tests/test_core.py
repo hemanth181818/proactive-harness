@@ -316,7 +316,7 @@ class Flow(unittest.TestCase):
         tid = s.ping(ref)["thread_id"]
         self.d.say(tid, H_ID, "yes")  # money out: any clear yes, then one explicit check
         process_threads(self.cfg, "finance", self.d, None, n + timedelta(minutes=1))
-        self.assertEqual("Money out: pay ₹42,000 to Vendor X. Confirm? yes / no", self.d.posted[-1][1])
+        self.assertEqual("Money out: pay ₹42,000 to Vendor X. Shall I go ahead?", self.d.posted[-1][1])
         self.d.say(tid, H_ID, "haan")
         process_threads(self.cfg, "finance", self.d, None, n + timedelta(minutes=2))
         self.assertIn("Bank portal", self.d.posted[-1][1])  # via steps: handed over, never paid by code
