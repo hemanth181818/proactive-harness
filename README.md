@@ -2,6 +2,8 @@
 
 Proactive Harness is a harness for AI agents that makes them proactive. It watches your business data 24/7, tells the one right person what changed in three clear lines, follows up until it's handled, and makes approved changes to your ads and systems safely, with limits and undo. It works with the agent you already use (Hermes, Claude, Grok, Instinct or anything that speaks MCP) and the chat your team already lives in (Slack, Discord, Telegram, WhatsApp).
 
+**Setting this up with an AI agent?** Point it at [AGENTS.md](AGENTS.md).
+
 **Start here: [how it works](docs/how-it-works.md)**, the full loop from a watcher to a follow-up, what runs around the clock, and what waits for people.
 
 It is a standard-library Python package (3.9+, no dependencies). The CLI is `proactive-harness`, with the short alias `ph`.

@@ -1,0 +1,79 @@
+# AGENTS.md: installing Proactive Harness for a human
+
+You are an AI agent (Claude Code, Codex, Hermes, Cursor or similar) asked to set up Proactive Harness for a person or team. Follow these steps in order. Everything runs from the command line with flags; nothing needs an interactive prompt.
+
+## 0. Ask the human (one message, all at once)
+
+1. Which chat does the team use: Discord, Slack, Telegram or WhatsApp?
+2. Their own user ID on that chat. Shadow mode sends everything to them first.
+3. Their time zone and currency.
+4. The agent names they want, e.g. `marketing`, `supply`, `finance`. The default is `ops`.
+5. What should be watched first, e.g. "ad spend with no orders", "products running out of stock", "a table that stops updating". Ask where that data lives (a database, a CSV, an API) and how it's accessed. Ask for credential **names**, never values.
+6. The people: name, chat user ID, working hours, who their backup is, and what each person owns.
+
+## 1. Install
+
+```
+git clone <repo-url> proactive-harness && cd proactive-harness
+python3 -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -e .
+proactive-harness version
+```
+
+(After publishing, `npx proactive-harness init` replaces the clone.)
+
+## 2. Init in shadow mode
+
+```
+proactive-harness init ./ops --yes --chat <discord|slack|telegram|whatsapp> \
+  --owner "<Name>" --owner-id <their chat user id> --agent <name> [--agent <name2>] \
+  --tz <Area/City> --currency "<symbol>"
+```
+
+Always pass `--owner-id`. That turns shadow mode on, so nothing reaches anyone else.
+
+## 3. The one human step: the bot token
+
+The human must create the chat bot and its token (it needs their login). Point them to the right page and wait:
+- Discord: docs/chat-discord.md · Slack: docs/chat-slack.md · Telegram: docs/chat-telegram.md · WhatsApp: docs/chat-whatsapp.md
+
+They paste the token into `./ops/secrets.env` after the `=` on its line. **Never ask them to paste it in chat, and never print it.**
+
+## 4. Team and first watchers
+
+- Fill `./ops/team.json` from step 0: people, hours, backups, and `kinds`, which maps each kind of finding to one owner. Technical faults go to `tech_owners` only.
+- Write the first watchers from docs/watchers.md. Start from the closest example in `examples/` (`shopify-stock`, `ads-no-orders`, `stale-data`). Data access is read-only.
+- Put each threshold in `./ops/thresholds.json` as "proposed". Owners confirm or change them in their own words after go-live.
+
+Check without sending anything:
+```
+proactive-harness --config ./ops/harness.json watch --dry
+```
+Each finding must read as 3 lines: what changed with a number / why / do. Fix the watcher until it does.
+
+## 5. Self-test, then run
+
+```
+proactive-harness --config ./ops/harness.json selftest --send   # one line to the human's DM only
+proactive-harness --config ./ops/harness.json serve             # or: service install (runs at boot)
+proactive-harness --config ./ops/harness.json status            # last runs, queue, errors
+```
+
+To connect an agent: `proactive-harness connect hermes --profile <name>`, or follow docs/agents-any.md (MCP or HTTP).
+
+## 6. Shadow review, then go live (only on the human's yes)
+
+Let it run in shadow mode for a day or two. The human sees every message, labelled with who it was for. When they say go:
+- remove `"shadow_to"` from `./ops/harness.json` (docs/going-live.md);
+- each person then gets a short intro and their threshold list to confirm.
+
+## 7. Changes (writes), only on the human's yes
+
+Writes are off. To allow an action, both locks must open: `proactive-harness switch writes on`, and that action's row in `actions.json` set to `"via": "local"`. Run `proactive-harness validate <action> <id>` first where the platform supports it. Open one action at a time, after a live test with undo.
+
+## Rules for you, the installing agent
+
+- Never print, log or paste a secret. Read credentials by name only.
+- Never turn shadow mode off or switch writes on without the human's explicit yes.
+- Never message anyone except the human until they go live.
+- Keep messages to the house style: 3 lines, plain words, no emojis, one person tagged, a number on line 1.
