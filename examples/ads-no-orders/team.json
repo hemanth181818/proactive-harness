@@ -1,0 +1,13 @@
+{
+ "people": [
+  {"name": "Sam", "chat_id": "U0000000001", "tz": "America/New_York", "working_hours": "09:00-18:00",
+   "working_days": "mon-fri", "quiet_hours": "21:00-08:00", "daily_cap": 5, "backup": "Mina", "approves": {"*": {}}},
+  {"name": "Mina", "chat_id": "U0000000002", "tz": "America/New_York", "working_hours": "09:00-19:00",
+   "working_days": "mon-sat", "quiet_hours": "22:00-08:00", "daily_cap": 4, "backup": "Sam",
+   "red_in_quiet_hours": false, "approves": {"meta.*": {}, "google_ads.*": {}}}
+ ],
+ "kinds": {
+  "ads.*": {"agent": "marketing", "owner": "Mina", "backup": "Sam", "area": "Meta and Google ad spend"}
+ },
+ "escalate_to": "Sam"
+}

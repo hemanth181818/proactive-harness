@@ -1,0 +1,14 @@
+{
+ "_note": "Sample of what an ads export or API read gives for today so far: one row per ad or campaign.",
+ "date": "2026-12-09",
+ "rows": [
+  {"platform": "meta", "level": "ad", "id": "23851000000000001", "name": "Gift Guide Video 2", "campaign": "Holiday Prospecting",
+   "spend": 214.0, "orders": 0, "clicks": 388, "link": "https://example.com/ads/23851000000000001"},
+  {"platform": "meta", "level": "ad", "id": "23851000000000002", "name": "Blue Mug Carousel", "campaign": "Holiday Prospecting",
+   "spend": 96.5, "orders": 4, "clicks": 140, "link": "https://example.com/ads/23851000000000002"},
+  {"platform": "google_ads", "level": "campaign", "id": "18000000001", "name": "Search Generic Mugs", "campaign": "Search Generic Mugs",
+   "spend": 82.4, "orders": 0, "clicks": 61, "link": "https://example.com/campaigns/18000000001"},
+  {"platform": "google_ads", "level": "campaign", "id": "18000000002", "name": "Brand Search", "campaign": "Brand Search",
+   "spend": 31.0, "orders": 0, "clicks": 22, "link": "https://example.com/campaigns/18000000002"}
+ ]
+}

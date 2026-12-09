@@ -1,0 +1,16 @@
+{
+ "tech.stale_data": {
+  "label": "Late data loads",
+  "short": "late load",
+  "metrics": "data loads freshness",
+  "keys": {
+   "grace_hours": {
+    "default": 2, "source": "proposed", "unit": "",
+    "say": "wait {v} hours past the landing time before calling a load late",
+    "pt": "{v} hours of grace after a load's usual time",
+    "aliases": ["grace", "wait"], "syn": ["grace", "grace hours", "wait", "late after"],
+    "name": "grace period", "word": "grace", "example": 3
+   }
+  }
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "_read_me": "One row per change the gateway may run. via=steps: a yes hands Tara the steps to rerun the load; nothing is run by the harness.",
+ "tech.load.rerun": {
+  "system": "tech", "mode": "go", "via": "steps", "undo": false, "approvers": ["Tara", "Sam"]
+ }
+}

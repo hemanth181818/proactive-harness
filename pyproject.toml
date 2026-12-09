@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "proactive-harness"
+version = "0.1.0"
+description = "Make any agent proactive: watch data, tell the one right person in 3 lines, follow up, run approved changes safely."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+classifiers = ["Programming Language :: Python :: 3", "Operating System :: OS Independent", "Private :: Do Not Upload"]
+
+[project.scripts]
+proactive-harness = "proactive_harness.cli:main"
+ph = "proactive_harness.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["proactive_harness*"]

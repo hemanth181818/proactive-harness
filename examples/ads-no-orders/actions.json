@@ -1,0 +1,11 @@
+{
+ "_read_me": "One row per change the gateway may run. Every row is via=steps: a yes hands the owner exact steps and nothing is written. To let the harness pause ads itself, turn the 'writes' switch on AND set a row to via=local (see docs/gateway.md).",
+ "meta.ad.pause": {
+  "system": "meta", "mode": "go", "via": "steps", "undo": true,
+  "hours": "06:00-23:30", "approvers": ["Mina", "Sam"]
+ },
+ "google_ads.campaign.pause": {
+  "system": "google_ads", "mode": "go", "via": "steps", "undo": true,
+  "hours": "06:00-23:30", "approvers": ["Mina", "Sam"]
+ }
+}

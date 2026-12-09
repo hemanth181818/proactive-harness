@@ -1,0 +1,723 @@
+{
+ "_read_me": "Filled 2026-12-08 as a worked example. The brand's rules from memory are hard limits in code. Every row stays via=steps until Tara confirms it and stage 2 is accepted; via=never means agents never do it. Scope: marketing, supply, tech (the tech agent), finance only.",
+ "amazon_ads.keyword.bid": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "max_change_pct": 40,
+  "min_clicks": 100,
+  "new_bid_range": [
+   3,
+   4
+  ],
+  "max_cpc_catch_all": 2,
+  "scale_min_roas": 15,
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "_proposed": "max_change_pct 40 (the 12-08 Keyboard J cuts were -40/-30)",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "never_scale_ids": [
+   "B0TEST0002",
+   "B0TEST0003",
+   "B0TEST0004"
+  ],
+  "min_doh_to_scale": 30,
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ },
+ "amazon_ads.target.bid": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "max_change_pct": 40,
+  "min_clicks": 100,
+  "new_bid_range": [
+   3,
+   4
+  ],
+  "max_cpc_catch_all": 2,
+  "scale_min_roas": 15,
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "never_scale_ids": [
+   "B0TEST0002",
+   "B0TEST0003",
+   "B0TEST0004"
+  ],
+  "min_doh_to_scale": 30,
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ },
+ "amazon_ads.campaign.budget": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "max_change_pct": 20,
+  "scale_min_roas": 15,
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "_proposed": "max_change_pct 20. Daily target ~Rs 30k; the Rs 40k/day alert is a watcher (amazon_ads.spend_cap), not a limit.",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "never_scale_ids": [
+   "B0TEST0002",
+   "B0TEST0003",
+   "B0TEST0004"
+  ],
+  "min_doh_to_scale": 30,
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ },
+ "amazon_ads.target.pause": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "min_clicks": 100,
+  "undo": true,
+  "via": "steps",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ },
+ "amazon_ads.target.enable": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "never_scale_ids": [
+   "B0TEST0002",
+   "B0TEST0003",
+   "B0TEST0004"
+  ],
+  "min_doh_to_scale": 30,
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ },
+ "amazon_ads.negative.add": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "min_clicks": 100,
+  "undo": true,
+  "via": "steps",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ },
+ "amazon_ads.asin.attach": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "never_scale_ids": [
+   "B0TEST0002",
+   "B0TEST0003",
+   "B0TEST0004"
+  ],
+  "min_doh_to_scale": 30,
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ },
+ "shopify.blog.publish": {
+  "system": "shopify",
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "_proposed": "the existing daily 09:00 GEO blog job keeps running as it is until Tara decides whether it needs a go",
+  "approvers": [
+   "Leo",
+   "Owen"
+  ]
+ },
+ "shopify.redirect.create": {
+  "system": "shopify",
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "approvers": [
+   "Leo",
+   "Owen"
+  ]
+ },
+ "shopify.product.description": {
+  "system": "shopify",
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "approvers": [
+   "Leo",
+   "Owen"
+  ]
+ },
+ "shopify.product.price": {
+  "system": "shopify",
+  "mode": "named_go",
+  "via": "never",
+  "_note": "Team rule: agents don't change prices"
+ },
+ "shopify.inventory.adjust": {
+  "system": "shopify",
+  "mode": "named_go",
+  "via": "never",
+  "_note": "agents don't adjust stock on Shopify"
+ },
+ "carrier_central.slot.book": {
+  "system": "carrier_central",
+  "mode": "auto",
+  "sites": [
+   "FC-1"
+  ],
+  "units_per_carton": 10,
+  "via": "steps",
+  "_proposed": "auto as today (FC-1 only); every booking is still logged and posted as a heads-up"
+ },
+ "sheets.write": {
+  "system": "sheets",
+  "mode": "auto",
+  "via": "steps"
+ },
+ "dev.cloud_run.deploy": {
+  "system": "dev",
+  "mode": "named_go",
+  "approvers": [
+   "Tara",
+   "Owen"
+  ],
+  "via": "steps"
+ },
+ "dev.creatorhub_db.write": {
+  "system": "dev",
+  "mode": "named_go",
+  "approvers": [
+   "Tara",
+   "Owen"
+  ],
+  "via": "steps"
+ },
+ "dev.github.push": {
+  "system": "dev",
+  "mode": "go",
+  "via": "steps",
+  "approvers": [
+   "Tara",
+   "Owen"
+  ]
+ },
+ "finance.claim.raise": {
+  "system": "finance",
+  "mode": "go",
+  "approvers": [
+   "Asha",
+   "Paul"
+  ],
+  "via": "steps"
+ },
+ "finance.payment": {
+  "system": "finance",
+  "mode": "named_go",
+  "via": "never",
+  "_note": "Team rule: agents don't make vendor payments"
+ },
+ "supply.transfer": {
+  "system": "supply",
+  "mode": "go",
+  "approvers": [
+   "Ravi",
+   "Wes"
+  ],
+  "min_left_after": 20,
+  "via": "steps",
+  "_note": "WH to FC; keep at least 20 units in WH for D2C"
+ },
+ "supply.po.draft": {
+  "system": "supply",
+  "mode": "go",
+  "approvers": [
+   "Asha",
+   "Owen"
+  ],
+  "via": "steps",
+  "_note": "factory PO drafts (local PDFs today)"
+ },
+ "customs.boe": {
+  "system": "customs",
+  "mode": "named_go",
+  "approvers": [
+   "Hugo"
+  ],
+  "via": "steps"
+ },
+ "meta.adset.budget": {
+  "system": "meta",
+  "max_change_pct": 20,
+  "min_doh_to_scale": 30,
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "meta.adset.bid_cap": {
+  "system": "meta",
+  "max_change_pct": 40,
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "meta.adset.pause": {
+  "system": "meta",
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "meta.adset.enable": {
+  "system": "meta",
+  "min_doh_to_scale": 30,
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "meta.ad.pause": {
+  "system": "meta",
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "meta.ad.enable": {
+  "system": "meta",
+  "min_doh_to_scale": 30,
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "google_ads.campaign.budget": {
+  "system": "google_ads",
+  "max_change_pct": 20,
+  "min_doh_to_scale": 30,
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "google_ads.adgroup.cpc_bid": {
+  "system": "google_ads",
+  "max_change_pct": 40,
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "google_ads.campaign.pause": {
+  "system": "google_ads",
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "google_ads.campaign.enable": {
+  "system": "google_ads",
+  "min_doh_to_scale": 30,
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "google_ads.adgroup.pause": {
+  "system": "google_ads",
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "google_ads.adgroup.enable": {
+  "system": "google_ads",
+  "min_doh_to_scale": 30,
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "approvers": [
+   "Mina",
+   "Ravi"
+  ],
+  "escalate_to": "Owen",
+  "_read_me": "2026-12-09: D2C ads. Mina approves, Ravi is her backup, Owen is the overall escalation. Steps only until the write adapter ships and Tara turns writes on."
+ },
+ "amazon_ads.campaign.bids": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "max_change_pct": 40,
+  "min_clicks": 100,
+  "new_bid_range": [
+   3,
+   4
+  ],
+  "max_cpc_catch_all": 2,
+  "scale_min_roas": 15,
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "_proposed": "max_change_pct 40 (the 12-08 Keyboard J cuts were -40/-30)",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "never_scale_ids": [
+   "B0TEST0002",
+   "B0TEST0003",
+   "B0TEST0004"
+  ],
+  "min_doh_to_scale": 30,
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "_read_me": "2026-12-09: all enabled keyword/target bids in one campaign by the same %. Same limits as a single bid.",
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ },
+ "amazon_ads.campaign.pause": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "min_clicks": 100,
+  "undo": true,
+  "via": "steps",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ },
+ "amazon_ads.campaign.enable": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "never_scale_ids": [
+   "B0TEST0002",
+   "B0TEST0003",
+   "B0TEST0004"
+  ],
+  "min_doh_to_scale": 30,
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ },
+ "amazon_ads.keyword.pause": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "min_clicks": 100,
+  "undo": true,
+  "via": "steps",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ },
+ "amazon_ads.keyword.enable": {
+  "system": "amazon_ads",
+  "mode": "go",
+  "undo": true,
+  "via": "steps",
+  "hours": "07:00-23:30",
+  "exclude_ids": [
+   "B0TEST0001"
+  ],
+  "exclude_name_words": [
+   "Mouse H",
+   "Old Model 1",
+   "Lamp H 12",
+   "Old Model 3",
+   "Old Model 4",
+   "Old Model 5"
+  ],
+  "never_scale_ids": [
+   "B0TEST0002",
+   "B0TEST0003",
+   "B0TEST0004"
+  ],
+  "min_doh_to_scale": 30,
+  "approvers": [
+   "Ravi",
+   "Owen"
+  ],
+  "exclude_flags": [
+   "eol"
+  ],
+  "never_scale_flags": [
+   "eol",
+   "monitor"
+  ]
+ }
+}

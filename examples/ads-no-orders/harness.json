@@ -1,0 +1,23 @@
+{
+ "db": "ledger.db",
+ "team": "team.json",
+ "thresholds": "thresholds.json",
+ "actions": "actions.json",
+ "secrets": "secrets.env",
+ "chat": {"platform": "slack", "token_env": "SLACK_BOT_TOKEN"},
+ "agents": {
+  "marketing": {"ref_prefix": "M", "delivery": "dm", "digest_at": "10:00", "display": "Marketing"}
+ },
+ "shadow_to": "U0000000001",
+ "_shadow_note": "Shadow mode: every message goes only to Sam (shadow_to), labelled with who it was for. Remove it to go live.",
+ "interviews": false,
+ "calibrate": true,
+ "currency": "$",
+ "tz": "America/New_York",
+ "tech_owners": ["Sam"],
+ "dm_fallback_to": "Sam",
+ "stop_all_by": ["Sam", "Mina"],
+ "watchers": [
+  {"agent": "marketing", "kind": "ads.no_orders", "run": "python3 watchers/ads_no_orders.py", "every": "*/30 8-23 * * *"}
+ ]
+}

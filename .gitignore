@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.egg-info/
+.venv/
+*.db
+state/
+logs/
+secrets.env
+ads.env
+node_modules/

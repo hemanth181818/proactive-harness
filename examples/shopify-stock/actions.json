@@ -1,0 +1,7 @@
+{
+ "_read_me": "One row per change the gateway may run. Every row is via=steps: a yes hands the owner exact steps and nothing is written. There is no supply adapter, so this row stays via=steps.",
+ "supply.order.draft": {
+  "system": "supply", "mode": "go", "via": "steps", "undo": false,
+  "hours": "09:00-18:00", "approvers": ["Ravi", "Sam"]
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "_note": "The lines the ads watcher uses. They reach the watcher on stdin as {\"thresholds\": {...}}.",
+ "ads.no_orders": {
+  "label": "Ads spending with no orders",
+  "short": "no-order spend",
+  "metrics": "spend orders ads",
+  "keys": {
+   "min_spend": {
+    "default": 50, "source": "proposed", "unit": "money",
+    "say": "ping when an ad spends {v} in a day with no order",
+    "pt": "{v}+ spent today, 0 orders",
+    "aliases": ["spend line", "no order"], "syn": ["spend line", "no orders", "no order", "spend alert", "wasted spend"],
+    "name": "no-order spend line", "word": "spend", "example": 75, "learn": "min"
+   },
+   "red_spend": {
+    "default": 150, "source": "proposed", "unit": "money",
+    "say": "urgent over {v}",
+    "pt": "urgent over {v}",
+    "aliases": ["red", "urgent"], "syn": ["urgent line", "urgent", "red line", "red"],
+    "name": "urgent line", "word": "red", "example": 200
+   }
+  },
+  "items": [{"label": "Ad spend with 0 orders today", "keys": ["min_spend", "red_spend"]}]
+ }
+}

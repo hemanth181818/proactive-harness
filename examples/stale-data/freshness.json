@@ -1,0 +1,12 @@
+{
+ "_read_me": "What the stale-data watcher checks. A daily source names the local time it lands after (lands_after) and how long to wait past that before it counts as late (grace_hours): before that time, yesterday's load is still fresh. A rolling source just says every_hours. how=sql reads the newest load time with a query on a harness.json source; how=file reads a file's modification time (paths relative to harness.json).",
+ "sources": [
+  {"name": "orders table", "how": "sql", "source": "warehouse", "query": "SELECT MAX(loaded_at) AS last FROM load_log WHERE table_name = 'orders'",
+   "lands_after": "06:00", "grace_hours": 3},
+  {"name": "inventory table", "how": "sql", "source": "warehouse", "query": "SELECT MAX(loaded_at) AS last FROM load_log WHERE table_name = 'inventory'",
+   "lands_after": "05:00", "grace_hours": 2},
+  {"name": "ad spend table", "how": "sql", "source": "warehouse", "query": "SELECT MAX(loaded_at) AS last FROM load_log WHERE table_name = 'ad_spend'",
+   "every_hours": 6}
+ ],
+ "_example_file_source": {"name": "price list export", "how": "file", "path": "data/prices.csv", "lands_after": "07:30", "grace_hours": 2}
+}

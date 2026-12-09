@@ -1,0 +1,57 @@
+{
+ "db": "ops.db",
+ "team_md": "team.md",
+ "actions": "actions.json",
+ "secrets": "secrets\\secrets.env",
+ "later_hours": 4,
+ "shadow_to": "100000000000000002",
+ "interviews": false,
+ "agents": {
+  "marketing": {
+   "token_env": "DISCORD_BOT_TOKEN",
+   "ping_channel_id": null,
+   "digest_at": "09:30",
+   "delivery": "dm",
+   "ref_prefix": "K",
+   "display": "Marketing"
+  },
+  "supply": {
+   "token_env": "DISCORD_BOT_TOKEN",
+   "ping_channel_id": null,
+   "digest_at": "10:00",
+   "delivery": "dm",
+   "ref_prefix": "S",
+   "display": "Supply"
+  },
+  "finance": {
+   "token_env": "DISCORD_BOT_TOKEN",
+   "ping_channel_id": null,
+   "digest_at": "10:30",
+   "delivery": "dm",
+   "ref_prefix": "F",
+   "display": "Finance"
+  },
+  "tech": {
+   "token_env": "DISCORD_BOT_TOKEN",
+   "ping_channel_id": null,
+   "delivery": "dm",
+   "digest_at": "11:30",
+   "ref_prefix": "D",
+   "display": "Tech"
+  }
+ },
+ "_shadow_note": "TEST (shadow) mode from 2026-12-08 for 2 days: every ping, re-ping, digest and reply goes ONLY to Tara's DM (shadow_to), labelled with who it would have gone to. Interviews are off while shadow_to is set. To go live: remove shadow_to (and set interviews true when stage 1c starts).",
+ "thresholds": "thresholds.json",
+ "calibrate": true,
+ "dm_fallback_to": "Tara",
+ "currency": "₹",
+ "tz": "Asia/Kolkata",
+ "tech_owners": [
+  "Tara",
+  "Ray"
+ ],
+ "stop_all_by": [
+  "Tara"
+ ],
+ "read_dms": true
+}

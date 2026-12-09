@@ -1,0 +1,24 @@
+{
+ "db": "ledger.db",
+ "team": "team.json",
+ "thresholds": "thresholds.json",
+ "actions": "actions.json",
+ "secrets": "secrets.env",
+ "chat": {"platform": "discord", "token_env": "DISCORD_BOT_TOKEN"},
+ "agents": {
+  "supply": {"ref_prefix": "S", "delivery": "dm", "digest_at": "09:30", "display": "Supply"}
+ },
+ "shadow_to": "100000000000000001",
+ "_shadow_note": "Shadow mode: every message goes only to Sam (shadow_to), labelled with who it was for. Remove it to go live.",
+ "interviews": false,
+ "calibrate": true,
+ "currency": "$",
+ "tz": "America/New_York",
+ "tech_owners": ["Sam"],
+ "dm_fallback_to": "Sam",
+ "stop_all_by": ["Sam"],
+ "watchers": [{"file": "watchers/stock_cover.py"}],
+ "sources": {
+  "shop": {"type": "python", "call": "shop_source:query"}
+ }
+}

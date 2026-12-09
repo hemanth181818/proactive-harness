@@ -1,0 +1,1245 @@
+{
+ "_note": "Every line a watcher uses. source: confirmed = the team's stated rule (team.md, actions.json, the supply DB decision_thresholds); proposed = the installer's, in use until the owner confirms or changes it in their calibration DM. learn: min = the learning loop may propose a higher line from repeated stops.",
+ "amazon_ads.spend_cap": {
+  "label": "Daily Amazon spend",
+  "short": "daily Amazon spend",
+  "keys": {
+   "cap": {
+    "default": 40000,
+    "source": "confirmed",
+    "unit": "rupees",
+    "say": "warn when we're on pace for over {v}",
+    "aliases": [
+     "cap",
+     "spend cap"
+    ],
+    "src": "answers: Rs 40,000/day watchdog",
+    "pt": "warn when we're on pace for over {v}",
+    "word": "cap",
+    "name": "spend alert",
+    "syn": [
+     "spend alert",
+     "spend cap",
+     "spend limit",
+     "daily spend",
+     "cap",
+     "alert",
+     "warn",
+     "spend"
+    ]
+   },
+   "red": {
+    "default": 50000,
+    "source": "proposed",
+    "unit": "rupees",
+    "say": "urgent over {v}",
+    "aliases": [
+     "cap red",
+     "red cap"
+    ],
+    "example": 60000,
+    "pt": "urgent over {v}",
+    "word": "red",
+    "name": "urgent line",
+    "syn": [
+     "urgent line",
+     "urgent",
+     "red line",
+     "red"
+    ]
+   },
+   "check_every": {
+    "default": 15,
+    "source": "proposed",
+    "unit": "min",
+    "say": "checked every {v}",
+    "pt": "checked every {v}",
+    "aliases": [
+     "every",
+     "check every"
+    ],
+    "word": "every",
+    "example": 30,
+    "name": "spend check",
+    "syn": [
+     "spend check",
+     "check every",
+     "checked every",
+     "check",
+     "every"
+    ]
+   }
+  },
+  "items": [
+   {
+    "label": "Daily Amazon ad spend",
+    "keys": [
+     "cap",
+     "red",
+     "check_every"
+    ]
+   }
+  ],
+  "metrics": "spend"
+ },
+ "amazon_ads.bleeder": {
+  "label": "Campaigns losing money",
+  "short": "losing-money campaign",
+  "keys": {
+   "min_spend": {
+    "default": 1000,
+    "source": "proposed",
+    "unit": "rupees",
+    "say": "campaigns with {v}+ spend in 7 days",
+    "aliases": [
+     "losing spend",
+     "bleeder",
+     "bleeder spend"
+    ],
+    "learn": "min",
+    "example": 1500,
+    "pt": "{v}+ spend in 7 days",
+    "word": "spend",
+    "name": "losing-money line",
+    "syn": [
+     "bleeder line",
+     "losing money",
+     "losing-money",
+     "bleeder",
+     "losing"
+    ]
+   },
+   "roas": {
+    "default": 2,
+    "source": "proposed",
+    "unit": "x",
+    "say": "0 orders or ROAS under {v}",
+    "aliases": [
+     "losing roas",
+     "bleeder roas"
+    ],
+    "example": 2.5,
+    "pt": "0 orders or ROAS < {v}",
+    "word": "roas",
+    "name": "losing-money ROAS line",
+    "syn": [
+     "losing roas",
+     "roas under",
+     "roas below",
+     "bleeder roas"
+    ]
+   },
+   "min_clicks": {
+    "default": 100,
+    "source": "confirmed",
+    "unit": "",
+    "say": "after {v} clicks",
+    "aliases": [
+     "clicks"
+    ],
+    "src": "answers: at least 100 clicks",
+    "pt": "after {v} clicks",
+    "word": "clicks",
+    "name": "clicks line",
+    "syn": [
+     "clicks"
+    ]
+   },
+   "cut_pct": {
+    "default": 20,
+    "source": "proposed",
+    "unit": "%",
+    "say": "I suggest a {v} bid cut",
+    "aliases": [
+     "cut"
+    ],
+    "example": 15,
+    "pt": "cut bids {v}",
+    "word": "cut",
+    "name": "bid cut",
+    "syn": [
+     "bid cut",
+     "cut bids",
+     "cut"
+    ]
+   }
+  },
+  "items": [
+   {
+    "label": "Campaigns losing money",
+    "keys": [
+     "min_spend",
+     "roas",
+     "min_clicks"
+    ]
+   },
+   {
+    "label": "Fix I'll suggest for them",
+    "keys": [
+     "cut_pct"
+    ]
+   }
+  ],
+  "metrics": "spend roas clicks orders bids"
+ },
+ "amazon_ads.winner": {
+  "label": "Campaigns doing very well",
+  "short": "strong campaign",
+  "keys": {
+   "roas": {
+    "default": 15,
+    "source": "confirmed",
+    "unit": "x",
+    "say": "ROAS over {v} with 100+ clicks",
+    "aliases": [
+     "strong roas",
+     "winner roas",
+     "winner"
+    ],
+    "src": "answers: scale only above 15x",
+    "pt": "ROAS > {v} with 100+ clicks",
+    "word": "roas",
+    "name": "strong ROAS line",
+    "syn": [
+     "doing very well",
+     "strong roas",
+     "strong",
+     "winner"
+    ]
+   },
+   "raise_pct": {
+    "default": 20,
+    "source": "proposed",
+    "unit": "%",
+    "say": "I suggest a {v} raise",
+    "aliases": [
+     "raise"
+    ],
+    "example": 15,
+    "pt": "suggest +{v}",
+    "word": "raise",
+    "name": "budget raise",
+    "syn": [
+     "budget raise",
+     "raise"
+    ]
+   },
+   "min_cover": {
+    "default": 30,
+    "source": "confirmed",
+    "unit": "days",
+    "say": "never scale under {v} of stock",
+    "aliases": [
+     "scale cover"
+    ],
+    "src": "answers: stop/cut under 30 days cover",
+    "pt": "never under {v} of stock",
+    "word": "cover",
+    "name": "stock needed to scale",
+    "syn": [
+     "never under",
+     "stock to scale",
+     "scale"
+    ]
+   }
+  },
+  "items": [
+   {
+    "label": "Campaigns doing very well",
+    "keys": [
+     "roas",
+     "raise_pct",
+     "min_cover"
+    ]
+   }
+  ],
+  "metrics": "roas clicks stock budget"
+ },
+ "amazon_ads.spend_low_cover": {
+  "label": "Ads on products low on stock",
+  "short": "ads on low-stock product",
+  "keys": {
+   "cover_days": {
+    "default": 30,
+    "source": "confirmed",
+    "unit": "days",
+    "say": "products with {v} or less of stock",
+    "aliases": [
+     "low cover"
+    ],
+    "src": "answers: stop or cut under 30 days",
+    "pt": "{v} or less of stock",
+    "word": "cover",
+    "name": "low-stock line",
+    "syn": [
+     "low stock",
+     "low cover",
+     "days of stock"
+    ]
+   },
+   "min_spend": {
+    "default": 1000,
+    "source": "proposed",
+    "unit": "rupees",
+    "say": "and {v}+ ad spend in 7 days",
+    "aliases": [
+     "low cover spend"
+    ],
+    "learn": "min",
+    "example": 2000,
+    "pt": "{v}+ ad spend in 7 days",
+    "word": "spend",
+    "name": "low-stock ad spend",
+    "syn": [
+     "low stock spend",
+     "ad spend on low stock"
+    ]
+   }
+  },
+  "items": [
+   {
+    "label": "Ads on products low on stock",
+    "keys": [
+     "cover_days",
+     "min_spend"
+    ],
+    "join": " and "
+   }
+  ],
+  "metrics": "stock spend"
+ },
+ "meta.zero_order_spend": {
+  "label": "Meta ads with no orders",
+  "short": "no-order Meta ad",
+  "keys": {
+   "spend": {
+    "default": 2500,
+    "source": "confirmed",
+    "unit": "rupees",
+    "say": "an ad with {v}+ spend in 7 days and 0 orders",
+    "aliases": [
+     "no order",
+     "zero order"
+    ],
+    "learn": "min",
+    "src": "answers: Rs 2,500 with 0 orders",
+    "pt": "{v}+ spend in 7 days with 0 orders",
+    "word": "spend",
+    "name": "no-order ad line",
+    "syn": [
+     "no-order",
+     "no orders",
+     "zero order"
+    ]
+   }
+  },
+  "items": [
+   {
+    "label": "Meta ads with no orders",
+    "keys": [
+     "spend"
+    ]
+   }
+  ],
+  "metrics": "spend roas orders cpm budget"
+ },
+ "meta.roas_drop": {
+  "label": "Meta ROAS",
+  "short": "Meta ROAS",
+  "keys": {
+   "band": {
+    "default": 1.5,
+    "source": "proposed",
+    "unit": "",
+    "say": "a day outside {v} times its usual spread",
+    "aliases": [
+     "roas spread",
+     "roas band"
+    ],
+    "example": 2,
+    "pt": "a day outside {v}× its usual spread",
+    "word": "spread",
+    "name": "ROAS spread",
+    "syn": [
+     "roas spread",
+     "spread",
+     "band"
+    ]
+   }
+  },
+  "items": [
+   {
+    "label": "Meta ROAS",
+    "keys": [
+     "band"
+    ]
+   }
+  ],
+  "metrics": "spend roas orders cpm budget"
+ },
+ "supply.order_now": {
+  "label": "Order now",
+  "short": "factory order",
+  "keys": {
+   "order_doh": {
+    "default": 90,
+    "source": "confirmed",
+    "unit": "days",
+    "say": "stock plus incoming under {v}",
+    "aliases": [
+     "order cover"
+    ],
+    "src": "the supply DB decision_thresholds order_now.doh_days",
+    "pt": "stock + incoming < {v}",
+    "word": "cover",
+    "name": "order line",
+    "syn": [
+     "order when",
+     "stock plus incoming",
+     "order cover"
+    ]
+   },
+   "target_doh": {
+    "default": 90,
+    "source": "confirmed",
+    "unit": "days",
+    "say": "order up to {v}",
+    "aliases": [
+     "target"
+    ],
+    "src": "the supply DB decision_thresholds order_model.target_doh",
+    "pt": "order up to {v}",
+    "word": "target",
+    "name": "order-up-to line",
+    "syn": [
+     "order up to",
+     "target"
+    ]
+   },
+   "lead_time": {
+    "default": 90,
+    "source": "confirmed",
+    "unit": "days",
+    "say": "lead time {v}",
+    "aliases": [
+     "lead time",
+     "lead"
+    ],
+    "src": "the supply DB decision_thresholds order_model.lead_time_days",
+    "pt": "lead time {v}",
+    "word": "lead",
+    "name": "lead time",
+    "syn": [
+     "lead time",
+     "lead"
+    ]
+   },
+   "red_cover": {
+    "default": 7,
+    "source": "proposed",
+    "unit": "days",
+    "say": "red at {v} or less",
+    "aliases": [
+     "red cover"
+    ],
+    "example": 10,
+    "pt": "{v} or less of stock",
+    "word": "cover",
+    "name": "urgent stock line",
+    "syn": [
+     "urgent",
+     "days or less",
+     "red cover"
+    ]
+   },
+   "red_drr": {
+    "default": 5,
+    "source": "proposed",
+    "unit": "",
+    "say": "on items selling {v}+ a day",
+    "aliases": [
+     "red rate"
+    ],
+    "example": 10,
+    "pt": "on items selling {v}+ a day",
+    "word": "rate",
+    "name": "urgent sales line",
+    "syn": [
+     "selling",
+     "a day",
+     "per day"
+    ]
+   }
+  },
+  "items": [
+   {
+    "label": "Order now",
+    "keys": [
+     "order_doh",
+     "target_doh",
+     "lead_time"
+    ]
+   },
+   {
+    "label": "Urgent",
+    "keys": [
+     "red_cover",
+     "red_drr"
+    ]
+   }
+  ],
+  "metrics": "stock order lead sales"
+ },
+ "supply.reorder": {
+  "label": "Top-ups",
+  "short": "top-up",
+  "keys": {
+   "cover": {
+    "default": 30,
+    "source": "confirmed",
+    "unit": "days",
+    "say": "a channel under {v} of cover",
+    "aliases": [
+     "topup cover"
+    ],
+    "src": "answers: DOS < 30 days",
+    "pt": "channel under {v} of stock",
+    "word": "cover",
+    "name": "top-up line",
+    "syn": [
+     "top-up",
+     "topup",
+     "channel"
+    ]
+   },
+   "wh_min": {
+    "default": 20,
+    "source": "confirmed",
+    "unit": "",
+    "say": "WH holds {v}+",
+    "aliases": [
+     "wh min"
+    ],
+    "src": "answers: WH SOH >= 20",
+    "pt": "WH {v}+ units",
+    "word": "wh",
+    "name": "WH minimum",
+    "syn": [
+     "wh minimum",
+     "wh min",
+     "units in wh"
+    ]
+   },
+   "reserve_days": {
+    "default": 30,
+    "source": "proposed",
+    "unit": "days",
+    "say": "WH keeps {v} of Shopify sales",
+    "aliases": [
+     "reserve"
+    ],
+    "example": 45,
+    "pt": "WH keeps {v} of Shopify sales",
+    "word": "reserve",
+    "name": "D2C reserve",
+    "syn": [
+     "d2c reserve",
+     "reserve",
+     "shopify"
+    ]
+   }
+  },
+  "items": [
+   {
+    "label": "Top-ups",
+    "keys": [
+     "cover",
+     "wh_min",
+     "reserve_days"
+    ]
+   }
+  ],
+  "metrics": "stock top-up topup d2c wh reserve"
+ },
+ "supply.china_inbound": {
+  "label": "China inbound",
+  "short": "ETA",
+  "keys": {
+   "due_days": {
+    "default": 7,
+    "source": "proposed",
+    "unit": "days",
+    "say": "heads-up {v} before ETA",
+    "aliases": [
+     "eta",
+     "due"
+    ],
+    "example": 5,
+    "pt": "heads-up {v} before ETA",
+    "word": "eta",
+    "name": "ETA heads-up",
+    "syn": [
+     "heads-up",
+     "heads up",
+     "eta"
+    ]
+   },
+   "transit_buffer": {
+    "default": 7,
+    "source": "proposed",
+    "unit": "days",
+    "say": "a late shipment needs {v} from WH to sellable",
+    "aliases": [
+     "buffer"
+    ],
+    "example": 10,
+    "pt": "{v} from WH to sellable",
+    "word": "buffer",
+    "name": "WH-to-sellable buffer",
+    "syn": [
+     "buffer",
+     "sellable"
+    ]
+   },
+   "risk_days": {
+    "default": 60,
+    "source": "proposed",
+    "unit": "days",
+    "say": "no stock risk if we have {v}+ of stock",
+    "aliases": [
+     "risk"
+    ],
+    "example": 45,
+    "pt": "no stock risk with {v} or more of stock",
+    "word": "risk",
+    "name": "stock-risk line",
+    "syn": [
+     "stock risk",
+     "risk"
+    ]
+   }
+  },
+  "items": [
+   {
+    "label": "China inbound",
+    "keys": [
+     "due_days",
+     "transit_buffer",
+     "risk_days"
+    ]
+   }
+  ],
+  "metrics": "eta stock"
+ },
+ "dev.pipeline_stale": {
+  "label": "Stale pipelines",
+  "short": "stale pipeline",
+  "keys": {
+   "sla_vc_po": {
+    "default": 1,
+    "source": "proposed",
+    "unit": "days",
+    "say": "VC POs after {v}",
+    "aliases": [
+     "vc po"
+    ],
+    "example": 2,
+    "pt": "VC POs {v}",
+    "word": "vc po",
+    "name": "VC POs freshness",
+    "syn": [
+     "vc po"
+    ]
+   },
+   "sla_fk_sheet": {
+    "default": 2,
+    "source": "proposed",
+    "unit": "days",
+    "say": "FK sheet after {v}",
+    "aliases": [
+     "fk sheet"
+    ],
+    "example": 3,
+    "pt": "Marketplace B sheet {v}",
+    "word": "fk sheet",
+    "name": "Marketplace B sheet freshness",
+    "syn": [
+     "fk sheet"
+    ]
+   },
+   "sla_inventory": {
+    "default": 1,
+    "source": "proposed",
+    "unit": "days",
+    "say": "inventory master after {v}",
+    "aliases": [
+     "inventory"
+    ],
+    "example": 2,
+    "pt": "inventory master {v}",
+    "word": "inventory",
+    "name": "inventory master freshness",
+    "syn": [
+     "inventory"
+    ]
+   },
+   "sla_vc_sales": {
+    "default": 3,
+    "source": "proposed",
+    "unit": "days",
+    "say": "VC sales after {v}",
+    "aliases": [
+     "vc sales"
+    ],
+    "example": 4,
+    "pt": "VC sales {v}",
+    "word": "vc sales",
+    "name": "VC sales freshness",
+    "syn": [
+     "vc sales"
+    ]
+   },
+   "sla_shopify": {
+    "default": 1,
+    "source": "proposed",
+    "unit": "days",
+    "say": "Shopify sales after {v}",
+    "aliases": [
+     "shopify"
+    ],
+    "example": 2,
+    "pt": "Shopify {v}",
+    "word": "shopify",
+    "name": "Shopify freshness",
+    "syn": [
+     "shopify"
+    ]
+   },
+   "sla_quick_commerce_c": {
+    "default": 2,
+    "source": "proposed",
+    "unit": "days",
+    "say": "Quick Commerce C after {v}",
+    "aliases": [
+     "quick_commerce_c"
+    ],
+    "example": 3,
+    "pt": "Quick Commerce C {v}",
+    "word": "quick_commerce_c",
+    "name": "Quick Commerce C freshness",
+    "syn": [
+     "quick_commerce_c"
+    ]
+   },
+   "sla_meta": {
+    "default": 1,
+    "source": "proposed",
+    "unit": "days",
+    "say": "Meta ads after {v}",
+    "aliases": [
+     "meta"
+    ],
+    "example": 2,
+    "pt": "Meta ads {v}",
+    "word": "meta",
+    "name": "Meta ads freshness",
+    "syn": [
+     "meta"
+    ]
+   },
+   "sla_ads_report": {
+    "default": 1,
+    "source": "proposed",
+    "unit": "days",
+    "say": "Amazon Ads report after {v}",
+    "aliases": [
+     "ads report"
+    ],
+    "example": 2,
+    "pt": "Amazon Ads report {v}",
+    "word": "ads report",
+    "name": "Amazon Ads report freshness",
+    "syn": [
+     "ads report"
+    ]
+   }
+  },
+  "items": [
+   {
+    "label": "Stale sales data",
+    "keys": [
+     "sla_shopify",
+     "sla_vc_sales",
+     "sla_quick_commerce_c",
+     "sla_fk_sheet"
+    ]
+   },
+   {
+    "label": "Stale other data",
+    "keys": [
+     "sla_vc_po",
+     "sla_inventory",
+     "sla_meta",
+     "sla_ads_report"
+    ]
+   }
+  ],
+  "metrics": "data freshness"
+ },
+ "finance.recon_gap": {
+  "label": "Recon",
+  "short": "recon",
+  "keys": {
+   "inflight_pct": {
+    "default": 10,
+    "source": "proposed",
+    "unit": "%",
+    "say": "ping when {v}+ of a month's GMV is still In-Flight",
+    "aliases": [
+     "inflight",
+     "in-flight"
+    ],
+    "example": 15,
+    "pt": "ping at {v}+ of a month's sales still In-Flight",
+    "word": "inflight",
+    "name": "In-Flight line",
+    "syn": [
+     "in-flight",
+     "inflight",
+     "recon"
+    ]
+   }
+  },
+  "items": [
+   {
+    "label": "Recon",
+    "keys": [
+     "inflight_pct"
+    ]
+   }
+  ],
+  "metrics": "recon in-flight inflight payout"
+ },
+ "amazon_ads.no_orders_today": {
+  "label": "Campaigns with no orders today",
+  "short": "no-orders-today campaign",
+  "items": [
+   {
+    "label": "Campaigns with no orders today",
+    "keys": [
+     "spend"
+    ]
+   }
+  ],
+  "keys": {
+   "spend": {
+    "default": 1500,
+    "source": "proposed",
+    "unit": "rupees",
+    "say": "{v}+ spent today with 0 orders",
+    "pt": "{v}+ spent today with 0 orders",
+    "aliases": [
+     "today spend",
+     "no orders today"
+    ],
+    "word": "spend",
+    "example": 2000,
+    "learn": "min",
+    "name": "no-orders-today line",
+    "syn": [
+     "no orders today",
+     "today with 0 orders",
+     "spent today"
+    ]
+   }
+  },
+  "metrics": "spend orders"
+ },
+ "amazon_ads.capped_winner": {
+  "label": "Strong campaigns running out of budget",
+  "short": "capped strong campaign",
+  "items": [
+   {
+    "label": "Strong campaigns running out of budget",
+    "keys": [
+     "usage_pct"
+    ]
+   }
+  ],
+  "keys": {
+   "usage_pct": {
+    "default": 90,
+    "source": "confirmed",
+    "unit": "%",
+    "say": "ROAS over the strong line and {v} of budget used before 6 pm",
+    "pt": "ROAS over the strong line and {v} of budget used before 6 pm",
+    "aliases": [
+     "budget used"
+    ],
+    "word": "used",
+    "src": "Tara, 2026-12-09",
+    "name": "budget-used line",
+    "syn": [
+     "budget used",
+     "out of budget"
+    ]
+   }
+  },
+  "metrics": "budget roas"
+ },
+ "amazon_ads.spend_shift": {
+  "label": "Sudden spend changes",
+  "short": "spend change",
+  "items": [
+   {
+    "label": "Sudden spend changes",
+    "keys": [
+     "pct"
+    ]
+   }
+  ],
+  "keys": {
+   "pct": {
+    "default": 50,
+    "source": "proposed",
+    "unit": "%",
+    "say": "{v}+ off the same time on recent same weekdays",
+    "pt": "{v}+ off the same time on recent same weekdays",
+    "aliases": [
+     "shift"
+    ],
+    "word": "shift",
+    "example": 40,
+    "name": "sudden-change line",
+    "syn": [
+     "sudden",
+     "spend change",
+     "shift"
+    ]
+   }
+  },
+  "metrics": "spend"
+ },
+ "supply.drr_vs_bau": {
+  "label": "Sales vs normal",
+  "short": "sales-pace",
+  "items": [
+   {
+    "label": "Sales vs normal",
+    "keys": [
+     "window",
+     "drop_pct",
+     "surge_pct",
+     "bau_min"
+    ],
+    "template": "compared with {window} · flag {drop_pct} below or {surge_pct} above, on items selling {bau_min}+ a day\nOwen sees these for information. {keep}"
+   }
+  ],
+  "keys": {
+   "window": {
+    "default": 0,
+    "source": "confirmed",
+    "unit": "window",
+    "pt": "normal is {v}",
+    "say": "normal is {v}",
+    "aliases": [
+     "normal"
+    ],
+    "word": "normal",
+    "team_rule": true,
+    "src": "Tara, 2026-12-09: September, before the October sale",
+    "name": "sales normal",
+    "syn": [
+     "september",
+     "last month",
+     "last 4 weeks",
+     "rolling",
+     "normal",
+     "compare",
+     "comparing"
+    ],
+    "baseline_label": "September, before the October sale",
+    "baseline_short": "September",
+    "baseline_words": [
+     "september"
+    ]
+   },
+   "bau_min": {
+    "default": 10,
+    "source": "confirmed",
+    "unit": "",
+    "say": "SKUs that sold {v}+ a day in September",
+    "pt": "on items selling {v}+ a day",
+    "aliases": [
+     "bau min"
+    ],
+    "word": "min",
+    "src": "old daily-proactive-owen job",
+    "name": "items line",
+    "syn": [
+     "items selling",
+     "selling"
+    ]
+   },
+   "drop_pct": {
+    "default": 20,
+    "source": "confirmed",
+    "unit": "%",
+    "say": "{v} under",
+    "pt": "flag {v} below",
+    "aliases": [
+     "drop"
+    ],
+    "word": "drop",
+    "src": "old daily-proactive-owen job",
+    "name": "slowdown line",
+    "syn": [
+     "below",
+     "slowdown",
+     "drop"
+    ]
+   },
+   "surge_pct": {
+    "default": 30,
+    "source": "confirmed",
+    "unit": "%",
+    "say": "{v} over",
+    "pt": "{v} above",
+    "aliases": [
+     "surge"
+    ],
+    "word": "surge",
+    "src": "old daily-proactive-owen job",
+    "name": "surge line",
+    "syn": [
+     "above",
+     "surge"
+    ]
+   }
+  },
+  "metrics": "sales drr selling september month weeks"
+ },
+ "meta.spend_pace": {
+  "label": "Meta spend pace",
+  "short": "Meta spend pace",
+  "items": [
+   {
+    "label": "Meta spend today",
+    "keys": [
+     "pct"
+    ]
+   }
+  ],
+  "keys": {
+   "pct": {
+    "default": 40,
+    "source": "proposed",
+    "unit": "%",
+    "say": "warn when today is on pace for {v}+ over or under a usual day",
+    "pt": "warn when today is on pace for {v}+ over or under a usual day",
+    "aliases": [
+     "meta pace"
+    ],
+    "word": "pace",
+    "example": 30,
+    "name": "Meta pace line",
+    "syn": [
+     "meta pace",
+     "pace"
+    ]
+   }
+  },
+  "metrics": "spend roas orders cpm budget"
+ },
+ "meta.capped_strong": {
+  "label": "Strong Meta ad sets out of budget",
+  "short": "capped strong Meta",
+  "items": [
+   {
+    "label": "Strong Meta ad sets running out of budget",
+    "keys": [
+     "roas_x",
+     "usage_pct"
+    ]
+   }
+  ],
+  "keys": {
+   "roas_x": {
+    "default": 1.5,
+    "source": "proposed",
+    "unit": "x",
+    "say": "ROAS {v} the account's",
+    "pt": "ROAS {v} the account's 7-day",
+    "aliases": [
+     "meta strong"
+    ],
+    "word": "strong",
+    "example": 2,
+    "name": "strong ad set line",
+    "syn": [
+     "strong ad set",
+     "strong"
+    ]
+   },
+   "usage_pct": {
+    "default": 90,
+    "source": "confirmed",
+    "unit": "%",
+    "say": "{v} of budget used before 6 pm",
+    "pt": "{v} of budget used before 6 pm",
+    "aliases": [
+     "meta used"
+    ],
+    "word": "used",
+    "name": "budget-used line",
+    "syn": [
+     "budget used"
+    ]
+   }
+  },
+  "metrics": "spend roas orders cpm budget"
+ },
+ "meta.intraday_shift": {
+  "label": "Sudden Meta changes",
+  "short": "Meta change",
+  "items": [
+   {
+    "label": "Sudden Meta ROAS or CPM changes",
+    "keys": [
+     "pct"
+    ]
+   }
+  ],
+  "keys": {
+   "pct": {
+    "default": 50,
+    "source": "proposed",
+    "unit": "%",
+    "say": "{v}+ off the same time on recent same weekdays",
+    "pt": "{v}+ off the same time on recent same weekdays",
+    "aliases": [
+     "meta shift"
+    ],
+    "word": "shift",
+    "example": 40,
+    "name": "sudden-change line",
+    "syn": [
+     "sudden",
+     "shift"
+    ]
+   }
+  },
+  "metrics": "spend roas orders cpm budget"
+ },
+ "google_ads.spend_pace": {
+  "label": "Google Ads spend pace",
+  "short": "Google Ads spend pace",
+  "items": [
+   {
+    "label": "Google Ads spend today",
+    "keys": [
+     "pct"
+    ]
+   }
+  ],
+  "keys": {
+   "pct": {
+    "default": 40,
+    "source": "proposed",
+    "unit": "%",
+    "say": "warn when today is on pace for {v}+ over or under a usual day",
+    "pt": "warn when today is on pace for {v}+ over or under a usual day",
+    "aliases": [
+     "google_ads pace"
+    ],
+    "word": "pace",
+    "example": 30,
+    "name": "Google pace line",
+    "syn": [
+     "google pace",
+     "google"
+    ]
+   }
+  },
+  "metrics": "spend roas orders cpm budget"
+ },
+ "google_ads.capped_strong": {
+  "label": "Strong Google Ads ad sets out of budget",
+  "short": "capped strong Google Ads",
+  "items": [
+   {
+    "label": "Strong Google Ads campaigns running out of budget",
+    "keys": [
+     "roas_x",
+     "usage_pct"
+    ]
+   }
+  ],
+  "keys": {
+   "roas_x": {
+    "default": 1.5,
+    "source": "proposed",
+    "unit": "x",
+    "say": "ROAS {v} the account's",
+    "pt": "ROAS {v} the account's 7-day",
+    "aliases": [
+     "google_ads strong"
+    ],
+    "word": "strong",
+    "example": 2,
+    "name": "strong campaign line",
+    "syn": [
+     "strong campaign"
+    ]
+   },
+   "usage_pct": {
+    "default": 90,
+    "source": "confirmed",
+    "unit": "%",
+    "say": "{v} of budget used before 6 pm",
+    "pt": "{v} of budget used before 6 pm",
+    "aliases": [
+     "google_ads used"
+    ],
+    "word": "used",
+    "name": "budget-used line",
+    "syn": [
+     "google budget used"
+    ]
+   }
+  },
+  "metrics": "spend roas orders cpm budget"
+ },
+ "google_ads.intraday_shift": {
+  "label": "Sudden Google Ads changes",
+  "short": "Google Ads change",
+  "items": [
+   {
+    "label": "Sudden Google Ads ROAS or CPM changes",
+    "keys": [
+     "pct"
+    ]
+   }
+  ],
+  "keys": {
+   "pct": {
+    "default": 50,
+    "source": "proposed",
+    "unit": "%",
+    "say": "{v}+ off the same time on recent same weekdays",
+    "pt": "{v}+ off the same time on recent same weekdays",
+    "aliases": [
+     "google_ads shift"
+    ],
+    "word": "shift",
+    "example": 40,
+    "name": "Google sudden-change line",
+    "syn": [
+     "google sudden",
+     "google shift"
+    ]
+   }
+  },
+  "metrics": "spend roas orders cpm budget"
+ }
+}

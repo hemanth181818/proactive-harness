@@ -1,0 +1,289 @@
+# Configuration reference
+
+An install is a folder with `harness.json` and the files it names. Every relative path in `harness.json` is relative to the folder `harness.json` is in. Keys that start with `_` (such as `_note` or `_read_me`) are comments: `actions.json` and `thresholds.json` ignore them, and `harness.json` never reads them.
+
+## harness.json
+
+### Files and paths
+
+| Key | Default | Meaning |
+|---|---|---|
+| `db` | `ledger.db` | the SQLite ledger (WAL mode). Created if missing. |
+| `team` | `team.json` | the team file: a JSON object, or a Markdown file with a fenced `json team` block |
+| `team_md` | | older name for `team`, read when `team` is not set |
+| `thresholds` | `thresholds.json` | the lines each watcher uses |
+| `actions` | `actions.json` | what the gateway may change. Optional: no file means no actions. |
+| `secrets` | `secrets.env` | `KEY=value` lines, read by name only |
+| `state_dir` | `state` | where Python and command watchers keep their baseline (one JSON file per kind) |
+| `ads_env` | | an extra `KEY=value` file with Meta and Google Ads credentials (read only when writes are on) |
+| `amazon_ads_secrets` | | a JSON file with Amazon Ads credentials (read only when writes are on) |
+
+### Chat
+
+```json
+"chat": {"platform": "discord", "token_env": "DISCORD_BOT_TOKEN"}
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `chat.platform` | `discord` | `discord`, `slack`, `telegram` or `whatsapp` |
+| `chat.token_env` | `DISCORD_BOT_TOKEN` | the name of the bot token for every agent that does not set its own |
+| `chat.phone_number_id` | | WhatsApp only: the sending number's id (required) |
+| `chat.template` | | WhatsApp only: an approved template name, used outside the 24-hour window |
+| `chat.template_lang` | `en` | WhatsApp only: the template's language code |
+| `chat.verify_token_env` | `WHATSAPP_VERIFY_TOKEN` | WhatsApp only: the name of the webhook verify token |
+| `chat.app_secret_env` | `WHATSAPP_APP_SECRET` | WhatsApp only: the name of the app secret used to check webhook signatures |
+| `chat.webhook_agent` | the first agent | WhatsApp only: which agent's adapter stores incoming webhook messages |
+
+`init` uses these token names: `DISCORD_BOT_TOKEN`, `SLACK_BOT_TOKEN`, `TELEGRAM_BOT_TOKEN`, `WHATSAPP_ACCESS_TOKEN`.
+
+### Agents
+
+```json
+"agents": {
+  "marketing": {"ref_prefix": "M", "delivery": "dm", "digest_at": "10:00", "display": "Marketing"}
+}
+```
+
+Each agent is one identity that sends messages, usually one bot. The name is used in `team.json` kinds rows and in commands such as `tick --agent marketing`.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `token_env` | `chat.token_env` | this agent's own bot token name |
+| `env_file` | | a `KEY=value` file to read this agent's token from (for example an agent profile's `.env`) |
+| `profile_home` | | a folder whose `.env` is used as `env_file` |
+| `ref_prefix` | first letter of the name | one letter for this agent's internal refs (`M101`). Refs never appear in messages. |
+| `delivery` | `dm`, or `channel` when `ping_channel_id` is set | `dm`: every message is a DM to the person. `channel`: pings go to `ping_channel_id`, each in its own thread. |
+| `ping_channel_id` | | the channel for `delivery: channel` |
+| `digest_at` | `09:30` | when each person's daily digest goes out, in that person's local time |
+| `display` | the agent name | how the agent names itself in intros ("Marketing here.") |
+| `classifier` | top-level `classifier` | this agent's model hook for replies (below) |
+
+A missing `delivery` means `dm`, unless the agent has a `ping_channel_id`, then `channel`.
+
+How a token is found, by name, first match wins: the environment variable `PROACTIVE_HARNESS_<AGENT>_<NAME>`, then `env_file`, then `secrets.env` as `<AGENT>_<NAME>`, then `secrets.env` as `<NAME>`, then the environment variable `<NAME>`. `<AGENT>` is the agent name in upper case with `-` turned into `_`.
+
+### Who gets what
+
+| Key | Default | Meaning |
+|---|---|---|
+| `shadow_to` | | test mode: every message goes only to this chat id, labelled. Remove it (or set it to `null`) to go live. See [shadow-mode.md](shadow-mode.md). |
+| `tech_owners` | `[]` | people who may be asked to fix technical faults. A kind starting `dev.`, a finding with `extra: {"tech": true}`, or a message whose "Do" line names a job, sync, token, API, script and similar goes only to these people. |
+| `dm_fallback_to` | `team.json` `escalate_to` | who gets a message that could not be delivered as a DM (HTTP 400, 403 or 404), with a note saying why |
+| `stop_all_by` | `[]` | people who can DM "stop all" to turn writes off at once, in any agent's DM |
+| `interviews` | `true` | whether `proactive-harness interview` may start onboarding interviews. Always off while `shadow_to` is set. |
+| `intros` | `true` | send each person one intro DM per agent before anything else |
+| `calibrate` | not set (off) | send each owner one DM listing their lines to confirm. `init` turns it on. |
+| `read_replies` | `harness` | `harness`: the harness reads each person's DM with the agent's bot and answers replies itself. `agent`: your agent relays replies through MCP or HTTP (`dm_reply`). |
+| `later_hours` | `4` | how long a plain "later" snoozes, in working hours |
+
+### Time and money
+
+| Key | Default | Meaning |
+|---|---|---|
+| `tz` | `UTC` | the install's time zone for watcher schedules, and the default for action hours. `America/New_York` or `-05:00`. |
+| `currency` | `₹` | the symbol in every amount the harness writes, for example `$` |
+
+### Watchers and sources
+
+```json
+"watchers": [
+  {"file": "watchers/stock_cover.py"},
+  {"agent": "marketing", "kind": "ads.no_orders", "run": "python3 watchers/ads_no_orders.py", "every": "*/30 8-23 * * *"}
+],
+"sources": {
+  "shop": {"type": "sqlite", "path": "data/shop.db"},
+  "warehouse": {"type": "python", "call": "my_module:query"},
+  "orders": {"type": "http", "url": "https://example.com/query", "token_env": "ORDERS_API_TOKEN"}
+}
+```
+
+A `watchers` entry is either:
+
+- `{"file": ...}`: a Python file with `@watcher` functions. Optional `agent` and `every` override what the decorator says.
+- `{"run": ...}`: a command in any language. Needs `agent` and `kind`. Optional: `every` (default `0 * * * *`), `id`, `first_n` (3), `per_run_n` (3), `ping_n` (1).
+
+`every` is a 5-field cron expression in the install's `tz`, or `15m`, `2h`, `daily 10:00`. See [watchers.md](watchers.md).
+
+`sources` are read-only data connections for `ctx.sql(name, query)`:
+
+| `type` | Keys | Behaviour |
+|---|---|---|
+| `sqlite` | `path` | opened read-only (`mode=ro`) |
+| `python` | `call` (`module:function`) | `function(query, params)` returns a list of dicts. The install folder is on the import path. Also callable with your own arguments through `ctx.source(name, ...)`. |
+| `http` | `url`, `token_env` | `POST {"query": ...}` with `Authorization: Bearer <secret>`; the JSON answer is returned as is |
+
+### Agents' model hook (optional)
+
+```json
+"classifier": {"command": ["my-agent", "chat", "--profile", "{agent}", "--one-shot"], "timeout": 30}
+```
+
+When the phrase layer cannot read a reply, the harness runs this command once, writes a short prompt to its stdin and reads one line of JSON from its stdout. `{agent}` is replaced with the agent name. Any failure, timeout or non-JSON answer means "not understood", and nothing is done. A model's "yes" is always asked back once. See [replies.md](replies.md).
+
+### HTTP API
+
+| Key | Default | Meaning |
+|---|---|---|
+| `http_host` | `127.0.0.1` | the address `serve --http` and `http` bind to |
+| `http_token_env` | `PROACTIVE_HARNESS_HTTP_TOKEN` | the name of the bearer token |
+
+### Environment variables
+
+| Name | Meaning |
+|---|---|
+| `PROACTIVE_HARNESS_CONFIG` | the path to `harness.json` when `--config` is not given |
+| `PROACTIVE_HARNESS_WATCH_STATE` | the baseline folder for watchers run outside `run_watchers` (calling `emit()` directly) |
+| `PROACTIVE_HARNESS_ADS_ENV`, `PROACTIVE_HARNESS_AMAZON_ADS_SECRETS` | defaults for the adapter credential files when the adapters are built from Python directly |
+| `META_API_VERSION` (default `v25.0`), `GOOGLE_ADS_API_VERSION` (default `v23`) | the pinned ads API versions |
+| `PROACTIVE_HARNESS_PYTHON` | npm launcher only: the Python to use |
+
+## team.json
+
+The same object can live in `team.md` inside a fenced block that starts with ` ```json team `, so the prose around it is for people and the block is for code.
+
+```json
+{
+  "people": [
+    {"name": "Mina", "chat_id": "U0000000002", "tz": "America/New_York", "working_hours": "09:00-19:00",
+     "working_days": "mon-sat", "quiet_hours": "22:00-08:00", "daily_cap": 4, "backup": "Sam",
+     "approves": {"meta.*": {}, "google_ads.*": {"max_change_pct": 20}}}
+  ],
+  "kinds": {
+    "ads.*": {"agent": "marketing", "owner": "Mina", "backup": "Sam", "area": "Meta and Google ad spend", "readers": ["Ravi"]}
+  },
+  "escalate_to": "Sam",
+  "unanswered_red_hours": 2
+}
+```
+
+### people
+
+| Key | Default | Meaning |
+|---|---|---|
+| `name` | required | unique; used everywhere else |
+| `chat_id` | required | the person's user id on the chat platform (no spaces). `discord_id` is the older name and still read. |
+| `tz` | the install's `tz` | the person's time zone. |
+| `working_hours` | `10:00-19:00` | reminders and snoozes land inside these hours |
+| `working_days` | `mon-sat` | for example `mon-fri` |
+| `quiet_hours` | `22:00-08:00` | pings wait until these end (unless red and `red_in_quiet_hours`) |
+| `daily_cap` | `3` | pings a day; past it, non-red items go to the digest |
+| `backup` | `escalate_to` | who gets an item this person does not pick up |
+| `approves` | `{}` | action types this person may approve, with optional terms: `{"meta.*": {}, "*": {}}`. Terms may carry `max_change_pct` and `max_amount`, used when the action row does not set them. |
+| `red_in_quiet_hours` | `false` | red pings go out during quiet hours |
+| `intro` | | `{"<agent>": "text"}` replaces the first line of this person's intro from that agent |
+
+### kinds
+
+Maps a finding's kind to its agent and owner. A kind not listed falls to the longest matching wildcard (`ads.*`), else it is an error.
+
+| Key | Meaning |
+|---|---|
+| `agent` | required: which agent sends it |
+| `owner` | required: the one person it goes to |
+| `backup` | this kind's backup, ahead of the owner's own backup |
+| `area` | plain words for intros ("Meta and Google ad spend") |
+| `readers` | people who get new items of this kind in their digest, "for your information" |
+
+`escalate_to` is the last backup. `unanswered_red_hours` (default 2) is when an unanswered red ping gets its reminder; it goes to the backup at twice that.
+
+The team file is validated on load: every `chat_id` present, every owner, backup and `escalate_to` a known person, every kinds row with an agent.
+
+## thresholds.json
+
+The lines each watcher compares against, per kind. The harness keeps each person's current value in the ledger. The file gives the defaults and how to talk about them.
+
+```json
+{
+  "stock.reorder": {
+    "label": "Reorder alerts",
+    "short": "reorder",
+    "metrics": "stock reorder cover days",
+    "keys": {
+      "buffer_days": {
+        "default": 7, "source": "proposed", "unit": "days",
+        "say": "ping when stock covers less than the lead time plus {v}",
+        "pt": "lead time + {v} of stock",
+        "aliases": ["buffer", "safety"], "syn": ["buffer", "safety stock", "spare days"],
+        "name": "safety buffer", "word": "buffer", "example": 10
+      }
+    },
+    "items": [{"label": "Reorder alerts", "keys": ["buffer_days"]}]
+  }
+}
+```
+
+### Per kind
+
+| Key | Meaning |
+|---|---|
+| `label` | the item's name in the calibration DM |
+| `short` | the name in learned-rule lines ("reorder pings go to your daily summary") |
+| `metrics` | words that say what the lines are about. A calibration reply that names a different metric ("returns") is treated as a request for a new watch, never put on the nearest line. Without it, the label's words are used. |
+| `keys` | the lines, by key (below) |
+| `items` | how the keys are grouped into numbered items in the calibration DM: `[{"label", "keys", "join", "note", "template"}]`. Default: one item with every key. `join` separates the parts (default ` · `). `note` adds a line after the list (`{n}` is the item number). `template` writes the item as one sentence with `{key}` placeholders. |
+
+### Per key
+
+| Key | Meaning |
+|---|---|
+| `default` | the value until the owner sets one |
+| `source` | `confirmed` (a rule the team already stated) or `proposed` (a guess). A proposed line is marked "(my guess)" in the calibration DM, and `why(..., unconfirmed=True)` ends the Why line with "(line not yet confirmed by you)". |
+| `unit` | how values are written: `money` or `rupees` (with the currency symbol), `x`, `%`, `days`, `min`, `window`, or empty for a plain number |
+| `pt` | the calibration DM's text for this line, with `{v}` for the value |
+| `say` | used when `pt` is missing |
+| `name` | how replies and confirmations name the line ("Saved: safety buffer at 10 days") |
+| `word` | the short word for a numbered edit ("1 buffer 10") and for "my rules" |
+| `aliases` | exact names accepted in strict replies ("buffer 10") |
+| `syn` | words that point a plain-language reply at this line ("make the safety stock 10 days") |
+| `example` | the example value shown in hints |
+| `team_rule` | `true`: a confirmed line is marked "(team rule)" |
+| `learn` | `min`: the learning loop may propose a higher line when the owner keeps dismissing pings under it (needs the watcher to fill `tv`) |
+| `baseline_label`, `baseline_short`, `baseline_words` | for a `window` line (compare with a fixed baseline, or the last N weeks): how to name the fixed baseline, and words that mean "keep the baseline" |
+
+Watchers read a line with `ctx.T("buffer_days", 7)`. The second argument is used only when the key is not in the file.
+
+## actions.json
+
+One row per action type the gateway may run. See [gateway.md](gateway.md).
+
+```json
+{
+  "meta.ad.pause": {"system": "meta", "mode": "go", "via": "steps", "undo": true,
+                    "hours": "06:00-23:30", "approvers": ["Mina", "Sam"]}
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `system` | the adapter that runs it (`meta`, `google_ads`, `amazon_ads`) and the name of its kill switch. Default: the type's first part. |
+| `mode` | `go` (an approver's yes) or `named_go` (a named approver's yes). `auto` is accepted but nothing runs without a yes today: it behaves like `go`. Money-out types (`finance.payment`, `finance.refund`, `finance.payout`, `finance.vendor_payment`) are always `named_go` and always asked back once. |
+| `via` | `steps` (default): hand over steps, write nothing. `local`: run it through the adapter, only when the `writes` switch is on. `never`: refuse; a person does it. |
+| `approvers` | names allowed to approve it; the approver must also have the type in their `approves` |
+| `undo` | `true`: "undo" puts the read-back "before" value back |
+| `hours` | `HH:MM-HH:MM` window, in the row's `tz`, else the install's `tz`, else UTC. An action marked `stops_a_loss` may run outside it. |
+| `tz` | the window's time zone |
+| `only_ref` | run this row only for one item (a one-off live test) |
+| `max_change_pct` | the largest change from `params.from` to `params.to`, in percent |
+| `max_amount` | the largest `params.amount` |
+| `min_price` | the lowest `params.to` |
+| `exclude_ids`, `exclude_name_words`, `exclude_flags` | refuse these targets |
+| `never_scale_ids`, `never_scale_flags` | never raise spend or switch these back on |
+| `min_doh_to_scale` | raise spend only with this many days of stock (`params.doh`) |
+| `min_left_after` | refuse when `params.left_after` is under this |
+| `min_clicks` | change a bid only after this many clicks (`params.clicks`) |
+| `new_bid_range` | `[low, high]` for a new bid (`params.new`) |
+| `max_cpc_catch_all` | the highest bid on a catch-all target (`params.catch_all`) |
+| `scale_min_roas` | raise only when `params.roas` is above this |
+
+A row containing the text `<BLANK` is refused until it is filled in.
+
+## secrets.env
+
+```
+# Paste values after the = sign. This file is read by NAME only; nothing prints it.
+DISCORD_BOT_TOKEN=
+PROACTIVE_HARNESS_HTTP_TOKEN=
+```
+
+`init` writes it with mode 0600. Lines are `KEY=value`; `export KEY=value`, quotes and `#` comments are accepted. See [security.md](security.md).

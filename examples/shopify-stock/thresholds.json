@@ -1,0 +1,24 @@
+{
+ "_note": "The lines the stock watcher uses. proposed = a starting guess until Ravi confirms or changes it in his calibration DM.",
+ "stock.reorder": {
+  "label": "Reorder alerts",
+  "short": "reorder",
+  "metrics": "stock reorder cover days",
+  "keys": {
+   "buffer_days": {
+    "default": 7, "source": "proposed", "unit": "days",
+    "say": "ping when stock covers less than the lead time plus {v}",
+    "pt": "lead time + {v} of stock",
+    "aliases": ["buffer", "safety"], "syn": ["buffer", "safety stock", "safety days", "spare days"],
+    "name": "safety buffer", "word": "buffer", "example": 10
+   },
+   "target_days": {
+    "default": 30, "source": "proposed", "unit": "days",
+    "say": "order enough for the lead time plus {v}",
+    "pt": "order {v} past the lead time",
+    "aliases": ["order for", "cover"], "syn": ["order size", "order for", "order cover", "days to order"],
+    "name": "order size", "word": "order", "example": 45
+   }
+  }
+ }
+}

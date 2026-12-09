@@ -1,0 +1,24 @@
+{
+ "db": "ledger.db",
+ "team": "team.json",
+ "thresholds": "thresholds.json",
+ "actions": "actions.json",
+ "secrets": "secrets.env",
+ "chat": {"platform": "telegram", "token_env": "TELEGRAM_BOT_TOKEN"},
+ "agents": {
+  "tech": {"ref_prefix": "T", "delivery": "dm", "digest_at": "10:30", "display": "Tech"}
+ },
+ "shadow_to": "200000001",
+ "_shadow_note": "Shadow mode: every message goes only to Sam (shadow_to), labelled with who it was for. Remove it to go live.",
+ "interviews": false,
+ "calibrate": true,
+ "currency": "$",
+ "tz": "America/New_York",
+ "tech_owners": ["Tara"],
+ "dm_fallback_to": "Sam",
+ "stop_all_by": ["Sam"],
+ "watchers": [{"file": "watchers/freshness.py"}],
+ "sources": {
+  "warehouse": {"type": "python", "call": "warehouse_source:query"}
+ }
+}

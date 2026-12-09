@@ -1,0 +1,7 @@
+sku,name,units,on_order,sold_28d,lead_time_days
+MUG-BLU,Blue Mug,126,0,392,21
+MUG-WHT,White Mug,610,0,364,21
+TEE-BLK-M,Black Tee M,48,0,224,30
+TEE-BLK-L,Black Tee L,95,120,196,30
+CAP-OLV,Olive Cap,340,0,84,14
+TOTE-NAT,Natural Tote,22,0,56,10

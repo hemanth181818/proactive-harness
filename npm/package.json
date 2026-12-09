@@ -1,0 +1,10 @@
+{
+  "name": "proactive-harness",
+  "version": "0.1.0",
+  "description": "Make any agent proactive. A thin launcher: it finds or installs Python (via uv) and runs the proactive-harness CLI.",
+  "bin": { "proactive-harness": "bin/proactive-harness.js", "ph": "bin/proactive-harness.js" },
+  "files": ["bin/", "python/"],
+  "engines": { "node": ">=18" },
+  "private": true,
+  "license": "UNLICENSED"
+}
