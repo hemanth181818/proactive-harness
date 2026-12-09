@@ -1,6 +1,6 @@
 # Proactive Harness
 
-Proactive Harness turns any AI agent into a proactive teammate. It watches your business data 24/7, tells the one right person what changed in three clear lines, follows up until it's handled, and makes approved changes to your ads and systems safely, with limits and undo. It works with the agent you already use (Hermes, Claude, Grok, Instinct or anything that speaks MCP) and the chat your team already lives in (Slack, Discord, Telegram, WhatsApp).
+Proactive Harness is a harness for AI agents that makes them proactive. It watches your business data 24/7, tells the one right person what changed in three clear lines, follows up until it's handled, and makes approved changes to your ads and systems safely, with limits and undo. It works with the agent you already use (Hermes, Claude, Grok, Instinct or anything that speaks MCP) and the chat your team already lives in (Slack, Discord, Telegram, WhatsApp).
 
 **Start here: [how it works](docs/how-it-works.md)**, the full loop from a watcher to a follow-up, what runs around the clock, and what waits for people.
 
@@ -30,7 +30,7 @@ Why: It got 388 clicks; your line is $50 spent with no order.
 Do: Pause the ad for today.
 ```
 
-Mina replies in her own words: "yes", "later", "why", "no", "done", "yes but 10%", "tomorrow", "kal dekhte hain". In shadow mode the same message reaches the tester with a first line `[test → would DM Mina]`.
+Mina replies in her own words: "yes", "later", "why", "no", "done", "yes but 10%", "tomorrow", "kal dekhte hain".
 
 The composer refuses anything that breaks the rules: more than 3 lines, a line over 160 characters, no number on line 1, headers, bullets, bold, emoji, long dashes, filler phrases, the same figure twice, internal ids like `K142`, or more than one person tagged.
 
@@ -68,7 +68,7 @@ Discord, Slack, Telegram and the WhatsApp Cloud API, behind one interface. Each 
 
 ## Safety model
 
-- **Shadow mode.** `init` sets `shadow_to` to your own chat id. Every message, reply and follow-up goes only to that DM, labelled `[test → would DM <name>]`. A send guard blocks any other recipient in code. Interviews are off while shadow mode is on. See [docs/shadow-mode.md](docs/shadow-mode.md).
+- **Shadow (test) mode while you set up.** `init` sets `shadow_to` to your own chat id, so every message goes only to you, with a one-line label saying who it is for. Turning shadow mode off removes the label and messages go to the real owners. A send guard blocks any other recipient in code. Interviews are off while shadow mode is on. See [docs/shadow-mode.md](docs/shadow-mode.md).
 - **Writes are off by default.** A change runs only when two locks are open: the global `writes` switch (`proactive-harness switch writes on`), and the action's own row in `actions.json` set to `"via": "local"`. Every row starts at `"via": "steps"`, so a yes hands the owner exact steps instead.
 - **Limits in code.** Per action: maximum change in percent, maximum amount, price floor, allowed hours, named approvers, exclusions. Money out always needs a named person and one explicit confirmation.
 - **Stop all.** People listed in `stop_all_by` can DM "stop all" to turn writes off at once. `proactive-harness kill all` stops every ping and write; `kill agent:<name>` and `kill system:<name>` stop one agent or one system.
