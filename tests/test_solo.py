@@ -83,7 +83,7 @@ class Solo(unittest.TestCase):
             post_tick(cfg, "me", ch, when)
         texts = [t for _, t in ch.sent]
         self.assertEqual(len(texts), 3, texts)                                           # nothing at 10:59
-        self.assertTrue(texts[1].startswith("Still open:"), texts)                    # Tue 11:00: the reminder
+        self.assertTrue(texts[1].startswith("From yesterday 3:00 pm: Your power bill"), texts)  # Tue 11:00: the reminder
         self.assertTrue(texts[2].startswith("Still waiting on this: "), texts)        # Tue 16:00: the nudge
         self.assertNotIn("hasn't picked this up", " ".join(texts))                    # nobody else is ever asked
         self.assertEqual({u for u, _ in ch.sent}, {"U1"})
@@ -137,7 +137,7 @@ class SoloEveryItem(unittest.TestCase):
             due_tick(cfg, "me", when)
             post_tick(cfg, "me", ch, when)
         texts = [t for _, t in ch.sent]
-        self.assertTrue(texts[1].startswith("Still open:") and texts[2].startswith("Still waiting on this: "), texts)
+        self.assertTrue(texts[1].startswith("From yesterday 3:00 pm: ") and texts[2].startswith("Still waiting on this: "), texts)
         due_tick(cfg, "me", t0 + timedelta(days=3, hours=1))
         self.assertEqual(s.event(ref)["status"], "expired")
 

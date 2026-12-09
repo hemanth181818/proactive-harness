@@ -33,6 +33,8 @@ class Questions(unittest.TestCase):
         n = at(9, 12)
         self.ping(n)
         post_tick(self.cfg, "marketing", self.d, n + timedelta(minutes=16))
+        self.assertFalse(self.to_mina()[-1].endswith("?"))                 # not right after the ping: a quiet moment first
+        post_tick(self.cfg, "marketing", self.d, n + timedelta(minutes=61))
         q = self.to_mina()[-1]
         self.assertTrue(q.endswith("?"), q)
         self.assertNotIn("guess", q)
@@ -44,12 +46,12 @@ class Questions(unittest.TestCase):
     def test_a_number_saves_the_line_and_a_yes_keeps_it(self):
         n = at(9, 12)
         self.ping(n)
-        post_tick(self.cfg, "marketing", self.d, n + timedelta(minutes=16))
+        post_tick(self.cfg, "marketing", self.d, n + timedelta(minutes=61))
         q = self.cfg.store.db.execute("SELECT ref FROM outbox WHERE kind='question'").fetchone()["ref"]
         _, kind, key = q.split(":", 2)
         mid = self.cfg.store.db.execute("SELECT message_id FROM sent WHERE kind='question'").fetchone()[0]
         self.d.say("DM" + RAVI, RAVI, "make it 1500", reply_to=mid)
-        out = dm_reply(self.cfg, "marketing", "Ravi", self.d, {}, n + timedelta(minutes=20))["say"]
+        out = dm_reply(self.cfg, "marketing", "Ravi", self.d, {}, n + timedelta(minutes=65))["say"]
         self.assertTrue(out.startswith("Saved: "), out)
         self.assertEqual(L.get(self.cfg, kind, key, "Ravi"), (1500.0, "confirmed"))
 

@@ -13,7 +13,7 @@ python3 -m proactive_harness.cli --config examples/stale-data/harness.json watch
 The sample load log stops on 1 Dec, so all three sources are late, for example:
 
 ```
-@Tara The orders table last loaded 8 days ago, on 1 Dec.
+@Tara Data load: the orders table last loaded 8 days ago, on Tue 1 Dec.
 Why: It lands each day after 06:00; yesterday's load was due by 09:00.
 Do: Check the job that loads it and rerun it.
 ```

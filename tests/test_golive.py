@@ -47,6 +47,20 @@ class IntroText(unittest.TestCase):
                 self.assertNotIn("reply", x.lower())
 
 
+class WrittenIntro(unittest.TestCase):
+    def test_a_written_intro_is_used_verbatim_and_only_from_that_agent(self):
+        from proactive_harness.ops import intro_text, queue_intros
+        cfg = filled_cfg()
+        cfg.team.people["Ravi"]["intro"] = {"supply": "Hi Ravi, it's Supply. I'll watch stock and Amazon ads for you and say when something needs you."}
+        self.assertEqual(intro_text(cfg, "supply", "Ravi"), "Hi Ravi, it's Supply. I'll watch stock and Amazon ads for you and say when something needs you.")
+        self.assertEqual(intro_text(cfg, "marketing", "Ravi"), "")         # one intro per person: the other agent sends none
+        self.assertNotIn("Ravi", queue_intros(cfg, "marketing", at(9, 12)))
+        self.assertIn("Ravi", queue_intros(cfg, "supply", at(9, 12)))
+        every = {p: [a for a in cfg.agents if intro_text(cfg, a, p)] for a0 in cfg.agents for p in served(cfg, a0)}
+        self.assertEqual(every["Ravi"], ["supply"])
+        self.assertEqual(every["Owen"], ["supply"])                       # a manager's one intro, where his line is
+
+
 class StopAll(unittest.TestCase):
     def test_tara_stop_all_switches_writes_off(self):
         cfg, d, n = filled_cfg(stop_all_by=["Tara"]), DMDiscord(), at(9, 12)

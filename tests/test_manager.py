@@ -46,18 +46,31 @@ class TeamShape(unittest.TestCase):
 
 
 class ManagerIntros(unittest.TestCase):
-    def test_a_manager_hears_who_they_will_be_looped_in_about(self):
+    def test_a_managers_line_goes_in_one_intro_only(self):
+        from proactive_harness.ops import manager_agent
         cfg = filled_cfg()
-        self.assertIn("Owen", served(cfg, "finance"))                     # a manager is served
-        t = intro_text(cfg, "finance", "Owen")                            # a pure manager on this agent
-        self.assertTrue(t.startswith("Hi Owen, Finance here. If Asha hasn't picked something up on finance, I'll loop you in. "), t)
+        self.assertEqual(manager_agent(cfg, "Owen"), "supply")            # most of his reports' areas are on supply
+        self.assertEqual(manager_agent(cfg, "Asha"), "finance")           # Paul and Hugo are both on finance
+        self.assertIsNone(manager_agent(cfg, "Mina"))                     # nobody reports to her
+        t = intro_text(cfg, "supply", "Owen")                             # owns an area there, so "And if"
+        self.assertTrue(t.startswith("Hi Owen, Supply here. I'll keep an eye on ops and message you when something there needs you. "
+                                     "And if Asha, Cole, Leo, Pia, Ravi or Tara haven't picked something up after a few reminders, "
+                                     "I'll let you know. "), t)
         self.assertTrue(t.endswith(SIGN_OFFS))
-        t = intro_text(cfg, "marketing", "Ravi")                          # owns an area and manages two people
-        self.assertIn("I'll keep an eye on amazon ads and message you when something there needs you. "
-                      "If Cara (marketplace-b ads) or Mina (D2C ads) haven't picked something up, I'll loop you in.", t)
-        t = intro_text(cfg, "supply", "Owen")                             # three people, "short" names Asha's area
-        self.assertIn("If Ravi (stock and supply), Asha (ordering) or Pia (quality and csat) haven't picked something up, I'll loop you in.", t)
-        self.assertNotIn("loop you in", intro_text(cfg, "marketing", "Mina"))  # not a manager
+        self.assertEqual(intro_text(cfg, "finance", "Owen"), "")          # nothing of his on finance: no intro
+        self.assertEqual(intro_text(cfg, "marketing", "Owen"), "")
+        self.assertIn("And if Hugo or Paul haven't picked something up after a few reminders, I'll let you know.",
+                      intro_text(cfg, "finance", "Asha"))
+        self.assertNotIn("let you know", intro_text(cfg, "supply", "Asha"))   # the manager line goes in one intro only
+        self.assertIn("And if Ray hasn't picked something up", intro_text(cfg, "tech", "Tara"))
+        self.assertNotIn("let you know", intro_text(cfg, "marketing", "Mina"))  # not a manager
+
+    def test_a_pure_manager_gets_the_line_without_an_area(self):
+        cfg = filled_cfg()
+        cfg.team.kinds.pop("ops.carryover")
+        t = intro_text(cfg, "supply", "Owen")
+        self.assertTrue(t.startswith("Hi Owen, Supply here. If Asha, Cole, Leo, Pia, Ravi or Tara haven't picked something up "
+                                     "after a few reminders, I'll let you know. "), t)
 
 
 class ManagerApproves(unittest.TestCase):
@@ -147,7 +160,7 @@ class ChannelEscalation(unittest.TestCase):
         sent = lambda when: (due_tick(self.cfg, "supply", when), post_tick(self.cfg, "supply", d, when))[1]
         before = len(d.sent)
         sent(at(8, 16, 5))                                               # one reminder, 5 working hours on
-        self.assertEqual([x[1] for x in d.sent[before:]], ["Still open: Creator A's product, approved 26 hours ago, isn't shipped. Ship it today?"])
+        self.assertEqual([x[1] for x in d.sent[before:]], ["From this morning (11:00 am): Creator A's product, approved 26 hours ago, isn't shipped. Ship it today?"])
         before = len(d.sent)
         sent(at(9, 10, 5))                                               # next touch: Ravi (her manager) and Ray together
         new = d.sent[before:]

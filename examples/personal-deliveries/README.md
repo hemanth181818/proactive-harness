@@ -13,14 +13,14 @@ python3 -m proactive_harness.cli --config examples/personal-deliveries/harness.j
 The sample tracking finds two things, for example:
 
 ```
-Your desk lamp is 2 days late; it was promised for 8 Dec.
+Parcel: your desk lamp is 2 days late; it was promised for Tue 8 Dec.
 Why: The last update, yesterday at 6:10 pm, says: Delivery attempted, no access to building.
 Do: Book a redelivery with Example Freight.
 ```
 
 ```
-Your winter boots parcel has had no tracking update for 5 days.
-Why: The last scan, on 5 Dec, says: Arrived at sorting center, Lakeside hub; it is promised for 11 Dec (line not yet confirmed by you).
+Parcel: your winter boots parcel has had no tracking update for 5 days.
+Why: The last scan, on Sat 5 Dec, says: Arrived at sorting center, Lakeside hub; it is promised for Fri 11 Dec (line not yet confirmed by you).
 Do: Ask shop.example.com to open a trace with Example Post.
 ```
 

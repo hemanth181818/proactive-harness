@@ -76,7 +76,7 @@ def vip_waiting(ctx):
             kind="inbox.vip_waiting", entity=f"thread:{tid}",
             severity="red" if red else "amber", band="long_wait" if red else "waiting", band_rank=2 if red else 1,
             summary=f"{name}: \"{subject}\" unanswered for {waited(hours)}",
-            what=f"{name}'s email \"{subject}\" has waited {waited(hours)} for your reply.",
+            what=f"Email from {name}: \"{subject}\" has waited {waited(hours)} for your reply.",
             why=why(f"{name} wrote {times} in this thread, last {when(last['at'].astimezone(tz), now)}, "
                     f"and is on your VIP list", guess),
             do=f"Reply to {name} today, even with a one-line holding answer",
@@ -84,10 +84,10 @@ def vip_waiting(ctx):
             evidence="\n".join(f"{when(m['at'].astimezone(tz), now)}: {short(m['from_name'], 20)}, {short(m['subject'], 50)}."
                                for m in msgs[-4:]),
             steps=f"Open the thread \"{subject}\" in your mail.\nReply to {name}, or say when you will.",
-            line=f"{name}: \"{subject}\" waiting {waited(hours)}. Reply today.",
+            line=f"Email from {name}: \"{subject}\" waiting {waited(hours)}. Reply today.",
             deadline=True,
-            remind=f"{name}'s \"{subject}\" is still waiting, now {waited(hours)}. Reply today?",
-            closed=f"Closed: you replied to {name} about \"{subject}\".",
+            remind=f"Email from {name}, \"{subject}\", is still waiting, now {waited(hours)}. Reply today?",
+            closed=f"Closed: email from {name}, you replied about \"{subject}\".",
             tv={"vip_hours": round(hours, 1)},
         ))
     out.sort(key=lambda f: -f.value)

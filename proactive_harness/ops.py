@@ -331,22 +331,28 @@ def _join_areas(xs: list[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
-def _team_line(cfg: Config, agent: str, person: str) -> str:
-    """For a manager: who on this agent they'll be looped in about, plainly. "" when nobody."""
-    reps = []
+def manager_agent(cfg: Config, person: str) -> str | None:
+    """The one agent whose intro carries a manager's line: the agent covering most of their reports' areas (ties go
+    to the agent listed first in harness.json). None when nobody reports to them."""
+    counts: dict[str, int] = {}
     for r in cfg.team.reports_of(person):
-        areas = []
         for kind, row in cfg.team.kinds.items():
-            if row.get("agent") == agent and row.get("owner") == r and not row.get("angle_of"):
-                areas.append(row.get("area") or kind.split(".")[0].replace("_", " "))
-        if areas:
-            short = (cfg.team.people[r].get("short") or {}).get(agent) or _join_areas(areas)
-            reps.append((r, short))
+            if row.get("owner") == r and not row.get("angle_of") and row.get("agent") in cfg.agents:
+                counts[row["agent"]] = counts.get(row["agent"], 0) + 1
+    order = list(cfg.agents)
+    return max(counts, key=lambda a: (counts[a], -order.index(a))) if counts else None
+
+
+def _team_line(cfg: Config, agent: str, person: str, lead: bool = False) -> str:
+    """For a manager, in ONE agent's intro only (manager_agent): they'll hear when their people haven't picked
+    something up. lead: it follows their own areas, so it opens with "And if". "" on every other agent."""
+    if manager_agent(cfg, person) != agent:
+        return ""
+    reps = sorted(cfg.team.reports_of(person))
     if not reps:
         return ""
-    if len(reps) == 1:
-        return f"If {reps[0][0]} hasn't picked something up on {reps[0][1]}, I'll loop you in."
-    return f"If {_or_join([f'{n} ({a})' for n, a in reps])} haven't picked something up, I'll loop you in."
+    verb = "hasn't" if len(reps) == 1 else "haven't"
+    return f"{'And if' if lead else 'If'} {_or_join(reps)} {verb} picked something up after a few reminders, I'll let you know."
 
 
 def _or_join(xs: list[str]) -> str:
@@ -354,34 +360,40 @@ def _or_join(xs: list[str]) -> str:
 
 
 def intro_text(cfg: Config, agent: str, person: str) -> str:
-    """A plain, short intro: hello, who it is, what it watches for them, then (for a manager) one line that they'll be
-    looped in if their team hasn't picked something up, then a sign-off. team.json kinds rows carry "area" (plain
-    words); a person's "intro": {"<agent>": "..."} replaces the own-area part; "short": {"<agent>": "..."} names
-    their area to a manager. No list of lines: those come up in conversation."""
+    """One intro per person, plain and short: hello, who it is, what it watches for them, then (for a manager, in
+    one agent only) a line that they'll hear when their people haven't picked something up, then a sign-off.
+
+    * a person's written "intro": {"<agent>": "..."} is sent verbatim, and only from that agent; every other agent
+      sends them no intro;
+    * otherwise it is built from the kinds rows they own on this agent ("area", plain words);
+    * an agent with nothing of theirs (and no manager line) sends no intro: "".
+    No list of lines: those come up in conversation."""
     p = cfg.team.people.get(person, {})
-    own = (p.get("intro") or {}).get(agent)
+    written = p.get("intro") or {}
+    if written:  # the person's one written intro, verbatim, from that agent only; other agents send none
+        own = written.get(agent) if isinstance(written, dict) else None
+        return own.strip() if own else ""
     sign = SIGN_OFFS[sum(map(ord, person + agent)) % len(SIGN_OFFS)]  # a few natural variants, so they don't all read the same
-    team_line = _team_line(cfg, agent, person)
     name = cfg.agents.get(agent, {}).get("display") or AGENT_NAME.get(agent) or agent[:1].upper() + agent[1:]
     first = person.split()[0]
-    if own:
-        return " ".join(x for x in (own.rstrip(), team_line, sign) if x)
     owned = []
     for kind, row in cfg.team.kinds.items():
         if row.get("agent") == agent and not row.get("angle_of") and row.get("owner") == person:
             owned.append(row.get("area") or kind.split(".")[0].replace("_", " "))
+    team_line = _team_line(cfg, agent, person, lead=bool(owned))
     if owned:
         body = f"I'll keep an eye on {_join_areas(owned)} and message you when something there needs you."
     elif team_line:
         body = ""
     else:
-        body = "I'll message you when something needs you."
+        return ""  # nothing of theirs on this agent (a reader, or a manager whose line is in another agent's intro)
     return " ".join(x for x in (f"Hi {first}, {name} here.", body, team_line, sign) if x)
 
 
 def queue_intros(cfg: Config, agent: str, now: datetime | None = None) -> list[str]:
-    """One intro DM per agent per person, before anything else, recorded and never resent. Shadow-mode intros are
-    recorded separately (shadow=1), so going live still introduces the agent to the real person."""
+    """One intro DM per person, before anything else, recorded and never resent; an agent with no intro for a
+    person (intro_text is "") queues nothing for them. Shadow-mode intros are recorded separately (shadow=1), so
+    going live still introduces the agent to the real person."""
     now = now or utcnow()
     s = cfg.store
     s.db.execute("CREATE TABLE IF NOT EXISTS intros (agent TEXT, person TEXT, shadow INTEGER, queued_at TEXT, PRIMARY KEY (agent, person, shadow))")
@@ -390,7 +402,10 @@ def queue_intros(cfg: Config, agent: str, now: datetime | None = None) -> list[s
     for person in served(cfg, agent):
         if s.db.execute("SELECT 1 FROM intros WHERE agent=? AND person=? AND shadow=?", (agent, person, sh)).fetchone():
             continue
-        s.queue(agent=agent, ref=f"INTRO:{person}", kind="intro", owner=person, text=intro_text(cfg, agent, person), not_before=now)
+        text = intro_text(cfg, agent, person)
+        if not text:
+            continue
+        s.queue(agent=agent, ref=f"INTRO:{person}", kind="intro", owner=person, text=text, not_before=now)
         s.db.execute("INSERT INTO intros VALUES(?,?,?,?)", (agent, person, sh, iso(now)))
         done.append(person)
     return done
@@ -421,7 +436,21 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
     sent = []
     sent_to: dict[str, int] = {}
     pace = int(cfg.raw.get("max_per_person_per_tick", 2))
-    for row in s.due_outbox(agent, now):
+    due = s.due_outbox(agent, now)
+    gap = timedelta(minutes=0 if shadow else float(cfg.raw.get("min_gap_minutes", 25)))
+    if gap:
+        due = sorted(due, key=lambda r: (0 if _urgent(s, r) else 1, r["id"]))  # most important, then oldest, first
+    if shadow and len(due) >= 2 and cfg.raw.get("shadow_batch_note", True) and not _recent_switch(s, "shadow_batch_label", now, timedelta(minutes=30)):
+        try:  # the test compresses time; say so once at the top of the batch
+            _post(chat, "dm", shadow, SHADOW_BATCH_NOTE, mentions=False)
+            s.set_switch("shadow_batch_label", iso(now), "proactive-harness")
+        except Exception:
+            pass
+    for row in due:
+        if gap and not _exempt(s, row) and not _spaced(s, row["owner"], now, gap):
+            continue  # a gap between any two messages to one person; it waits its turn
+        if row["kind"] == "question" and not _quiet_moment(s, row["owner"], now):
+            continue  # line questions only at a quiet moment, never next to a summary or a burst of pings
         if row["kind"] in ("ping", "remind", "remind_red", "thread", CHANNEL_KIND) and row["ref"]:
             ev0 = s.event(row["ref"])
             if ev0 is not None and ev0["status"] in ("resolved", "expired", "dropped", "dismissed", "done") and row["kind"] != "thread":
@@ -511,6 +540,74 @@ def _dm_failed(cfg: Config, agent: str, chat, row, err: Exception, now: datetime
         except Exception as e2:
             s.audit("proactive-harness", "dm fallback failed", row["ref"], {"error": str(e2)[:120]})
     return True
+
+
+SHADOW_BATCH_NOTE = "[test: in live use these would arrive spread across the day]"
+
+
+def _urgent(s: Store, row) -> bool:
+    """A red reminder, or a ping / team-channel post for an item that is red."""
+    if row["kind"] == "remind_red":
+        return True
+    if row["kind"] in ("ping", CHANNEL_KIND) and row["ref"]:
+        ev = s.event(row["ref"])
+        return ev is not None and ev["severity"] == "red"
+    return False
+
+
+def _exempt(s: Store, row) -> bool:
+    """No gap for urgent items, and for direct answers to something the person just said (kind "thread": replies,
+    confirm-backs, "Done:"; kind "notice")."""
+    return row["kind"] in ("thread", "notice") or _urgent(s, row)
+
+
+def _last_sent(s: Store, person: str, kinds: tuple | None = None) -> datetime | None:
+    q = "SELECT MAX(sent_at) FROM outbox WHERE owner=? AND sent_at IS NOT NULL AND error IS NULL"
+    args: list = [person]
+    if kinds:
+        q += f" AND kind IN ({','.join('?' * len(kinds))})"
+        args += list(kinds)
+    v = s.db.execute(q, args).fetchone()[0]
+    return from_iso(v) if v else None
+
+
+def _spaced(s: Store, person: str, now: datetime, gap: timedelta) -> bool:
+    last = _last_sent(s, person)
+    return last is None or now - last >= gap
+
+
+def _quiet_moment(s: Store, person: str, now: datetime) -> bool:
+    """When a line question may go: not within 2 hours of a daily summary, and nothing pinged in the last hour
+    (unless they just acted on something: replied in the last 10 minutes)."""
+    dg = _last_sent(s, person, ("digest",))
+    if dg and now - dg < timedelta(hours=2):
+        return False
+    acted = s.db.execute("SELECT MAX(p.last_reply_at) FROM pings p JOIN events e ON e.ref=p.ref WHERE e.owner=?", (person,)).fetchone()[0]
+    if acted and now - from_iso(acted) <= timedelta(minutes=10):
+        return True
+    pg = _last_sent(s, person, ("ping", "remind", "remind_red", CHANNEL_KIND))
+    return not (pg and now - pg < timedelta(hours=1))
+
+
+def _recent_switch(s: Store, name: str, now: datetime, within: timedelta) -> bool:
+    v = s.switch(name, "")
+    try:
+        return bool(v) and now - from_iso(v) < within
+    except Exception:
+        return False
+
+
+def digest_time(cfg: Config, agent: str, person: dict) -> tuple[int, int]:
+    """A person's daily summary time (local): their own "digest_at", else the agent's (harness.json
+    agents.<a>.digest_at), else their working start + 30 minutes."""
+    at = person.get("digest_at") or cfg.agents.get(agent, {}).get("digest_at")
+    if not at:
+        st = (person.get("working_hours") or "10:00-19:00").split("-")[0]
+        hh, mm = map(int, st.split(":"))
+        t = hh * 60 + mm + 30
+        return (t // 60) % 24, t % 60
+    hh, mm = map(int, at.split(":"))
+    return hh, mm
 
 
 def shadow_label(cfg: Config, agent: str, row) -> str:
@@ -1086,11 +1183,17 @@ def _one_line(text: str, fallback: str) -> str:
         return fallback
 
 
-def _remind_text(ev, red: bool = False) -> str:
-    """'Still open: <current state, short name>. <the call as a question>?' in one line that passes
-    the checks. Tries the watcher's remind text, then its digest line, then the shortened what; never cut off."""
+def _remind_text(ev, red: bool = False, posted: datetime | None = None, now: datetime | None = None, h=None) -> str:
+    """'From this morning (10:05 am): <current state, short name>. <the call as a question>?' in one line that
+    passes the checks: when the first message went, in the reader's own day ('From yesterday 4:30 pm: ',
+    'From Tue 8 Dec, 4:30 pm: '); 'Still open: ' when that isn't known. Tries the watcher's remind text, then its
+    digest line, then the shortened what; never cut off."""
     c = _comp(ev)
-    head = "Still open, red: " if red else "Still open: "
+    if posted is not None and now is not None and h is not None:
+        from .timeutil import when_words
+        head = f"From {when_words(h, posted, now)}{', red' if red else ''}: "
+    else:
+        head = "Still open, red: " if red else "Still open: "
     for body in (c.get("remind"), c.get("line"), f"{_short_what(ev)}."):
         if not body:
             continue
@@ -1213,7 +1316,7 @@ def ladder_tick(cfg: Config, agent: str, now: datetime) -> int:
             if reminded >= 1:
                 n += _escalate(cfg, agent, ev, p, owner, now)
             else:
-                s.queue(agent=agent, ref=ev["ref"], kind="remind_red", owner=owner["name"], text=_remind_text(ev, red=True),
+                s.queue(agent=agent, ref=ev["ref"], kind="remind_red", owner=owner["name"], text=_remind_text(ev, red=True, posted=posted, now=now, h=h),
                         not_before=now, meta={"reply_to": p["message_id"]})
                 s.db.execute("UPDATE pings SET prev_touch_at=COALESCE(reminded_at, posted_at), reminded=reminded+1, reminded_at=? WHERE ref=?", (iso(now), ev["ref"]))
                 n += 1
@@ -1234,7 +1337,7 @@ def ladder_tick(cfg: Config, agent: str, now: datetime) -> int:
             elif s.pings_today(owner["name"], now) >= int(owner.get("daily_cap", 3)):
                 s.db.execute("UPDATE pings SET prev_touch_at=COALESCE(reminded_at, posted_at), reminded=reminded+1, reminded_at=?, in_digest=1 WHERE ref=?", (iso(now), ev["ref"]))
             else:
-                s.queue(agent=agent, ref=ev["ref"], kind="remind", owner=owner["name"], text=_remind_text(ev),
+                s.queue(agent=agent, ref=ev["ref"], kind="remind", owner=owner["name"], text=_remind_text(ev, posted=posted, now=now, h=h),
                         not_before=now, meta={"reply_to": p["message_id"]})
                 s.db.execute("UPDATE pings SET prev_touch_at=COALESCE(reminded_at, posted_at), reminded=reminded+1, reminded_at=? WHERE ref=?", (iso(now), ev["ref"]))
                 n += 1
@@ -1365,12 +1468,12 @@ def _reader_rows(cfg: Config, agent: str, now: datetime) -> dict[str, list]:
 
 
 def digest_tick(cfg: Config, agent: str, now: datetime | None = None) -> int:
-    """At each person's digest time (agents.<a>.digest_at, local), one message with up to 5 numbered items, then
-    it ends. The line map (1 -> ref) is stored with the message. Mondays add up to 3 "what I learned" lines."""
+    """At each person's digest time (digest_time: their "digest_at", else agents.<a>.digest_at, else working start
+    + 30 minutes, local), one message that opens with the day ("Wed 10 Dec, 3 small things:") and up to 5 numbered
+    items, then it ends. The line map (1 -> ref) is stored with the message. Mondays add up to 3 "what I learned" lines."""
     now = now or utcnow()
     s, team = cfg.store, cfg.team
     L.ensure(s)
-    at = cfg.agents[agent].get("digest_at", "09:30")
     n = 0
     owners = {r["owner"] for r in s.db.execute("SELECT DISTINCT owner FROM events WHERE agent=? AND status='digest'", (agent,))}
     ladder = _ladder_digest_rows(cfg, agent, now)
@@ -1383,7 +1486,7 @@ def digest_tick(cfg: Config, agent: str, now: datetime | None = None) -> int:
         person = team.people[name]
         h = Hours(person)
         lt = h.local(now)
-        hh, mm = map(int, at.split(":"))
+        hh, mm = digest_time(cfg, agent, person)
         if (lt.hour, lt.minute) < (hh, mm):
             continue
         key = f"digest:{agent}:{name}:{lt.date().isoformat()}"
@@ -1395,7 +1498,8 @@ def digest_tick(cfg: Config, agent: str, now: datetime | None = None) -> int:
         rows = s.db.execute("SELECT * FROM events WHERE agent=? AND owner=? AND status='digest' ORDER BY CASE severity WHEN 'amber' THEN 0 WHEN 'green' THEN 1 ELSE 2 END, first_seen LIMIT 5", (agent, name)).fetchall()
         items = []
         for ev in ladder.get(name, [])[:5]:  # still open: passed-on items every day, the others once
-            items.append((_remind_text(ev), ev["ref"]))
+            pg = s.ping(ev["ref"])
+            items.append((_remind_text(ev, posted=from_iso(pg["posted_at"]) if pg and pg["posted_at"] else None, now=now, h=h), ev["ref"]))
             s.db.execute("UPDATE pings SET in_digest=2 WHERE ref=? AND in_digest=1", (ev["ref"],))
         reader_refs = set()
         for ev in readers.get(name, [])[: max(0, 5 - len(items))]:  # for their information: not theirs to act on
@@ -1409,7 +1513,8 @@ def digest_tick(cfg: Config, agent: str, now: datetime | None = None) -> int:
             s.db.execute("UPDATE events SET status='digest_sent' WHERE id=?", (r["id"],))
         if not items and not learned:
             continue
-        text = C.digest(person["chat_id"], items, extra=learned)
+        from .timeutil import day_name
+        text = C.digest(person["chat_id"], items, extra=learned, day_label=day_name(lt.date()))
         refs = [ref for _, ref in items if ref not in reader_refs]
         lines = [None if ref in reader_refs else ref for _, ref in items]
         s.queue(agent=agent, ref=refs[0] if refs else f"LEARN:{name}", kind="digest", owner=name, text=text, not_before=now,

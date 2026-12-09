@@ -47,7 +47,7 @@ def price_below_line(ctx):
         if line is not None:
             if price >= line:
                 continue
-            what = f"The {item} {is_word} {cash(price, cur)} now, under your {cash(line, cur)} line."
+            what = f"Price drop: the {item} {is_word} {cash(price, cur)} now, under your {cash(line, cur)} line."
             why_line = why(f"{cap} {'were' if plural else 'was'} {cash(first['price'], cur)} on {day(first['at'].astimezone(tz).date(), now.date())} "
                            f"and {dropped}", False)
             under = (line - price) / line * 100
@@ -55,7 +55,7 @@ def price_below_line(ctx):
             pct = (first["price"] - price) / first["price"] * 100
             if pct < drop_pct:
                 continue
-            what = f"The {item} {is_word} {cash(price, cur)} now, {pct:.0f}% under the {cash(first['price'], cur)} " \
+            what = f"Price drop: the {item} {is_word} {cash(price, cur)} now, {pct:.0f}% under the {cash(first['price'], cur)} " \
                    f"{it_word} cost when you started watching."
             why_line = why(f"{cap} {dropped}; you set no price line, so a {drop_pct:g}% drop counts",
                            unconfirmed(ctx.cfg, "price.below_line", "drop_pct"))
@@ -71,9 +71,9 @@ def price_below_line(ctx):
                                for c in it["checks"][-4:]) + f"\nPrevious check: {cash(before['price'], cur)}.",
             steps=f"Open {it['url']}.\nCheck the price is still {cash(price, cur)} and buy it there.",
             attach={"link": it["url"], "title": it["item"]},
-            line=f"{it['item']}: {cash(price, cur)} at {it['store']}. Buy {it_word} if you still want {it_word}.",
-            remind=f"The {item} {is_word} still {cash(price, cur)}. Buy {it_word} today?",
-            closed=f"Closed: the {item} {is_word} back over your line.",
+            line=f"Price drop {it['item']}: {cash(price, cur)} at {it['store']}. Buy {it_word} if you still want {it_word}.",
+            remind=f"Price drop: the {item} {is_word} still {cash(price, cur)}. Buy {it_word} today?",
+            closed=f"Closed: price drop over, the {item} {is_word} back over your line.",
             extra={"under_pct": round(under, 1)},
         ))
     out.sort(key=lambda f: -f.extra["under_pct"])

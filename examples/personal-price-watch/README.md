@@ -13,13 +13,13 @@ python3 -m proactive_harness.cli --config examples/personal-price-watch/harness.
 The sample checks find two things, for example:
 
 ```
-The noise-cancelling headphones are $179 now, under your $200 line.
-Why: They were $249 on 1 Dec and dropped yesterday at audio.example.com.
+Price drop: the noise-cancelling headphones are $179 now, under your $200 line.
+Why: They were $249 on Tue 1 Dec and dropped yesterday at audio.example.com.
 Do: Buy the noise-cancelling headphones today if you still want them.
 ```
 
 ```
-The rain jacket is $96 now, 20% under the $120 it cost when you started watching.
+Price drop: the rain jacket is $96 now, 20% under the $120 it cost when you started watching.
 Why: It dropped yesterday at outdoor.example.com; you set no price line, so a 15% drop counts (line not yet confirmed by you).
 Do: Buy the rain jacket today if you still want it.
 ```

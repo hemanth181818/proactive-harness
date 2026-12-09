@@ -55,7 +55,7 @@ Each agent is one identity that sends messages, usually one bot. The name is use
 | `ref_prefix` | first letter of the name | one letter for this agent's internal refs (`M101`). Refs never appear in messages. |
 | `delivery` | `dm`, or `channel` when `ping_channel_id` is set | `dm`: every message is a DM to the person. `channel`: pings go to `ping_channel_id`, each in its own thread. |
 | `ping_channel_id` | | the channel for `delivery: channel` |
-| `digest_at` | `09:30` | when each person's daily digest goes out, in that person's local time |
+| `digest_at` | working start + 30 minutes | when each person's daily summary goes out, in that person's local time. A person's own `digest_at` in the team file wins; with neither set, it is their working start plus 30 minutes (`10:00-19:00` gives 10:30). |
 | `display` | the agent name | how the agent names itself in intros ("Marketing here.") |
 | `classifier` | top-level `classifier` | this agent's model hook for replies (below) |
 
@@ -73,11 +73,10 @@ How a token is found, by name, first match wins: the environment variable `PROAC
 | `dm_fallback_to` | `team.json` `escalate_to` | who gets a message that could not be delivered as a DM (HTTP 400, 403 or 404), with a note saying why |
 | `stop_all_by` | `[]` | people who can DM "stop all" to turn writes off at once, in any agent's DM |
 | `interviews` | `true` | whether `proactive-harness interview` may start onboarding interviews. Always off while `shadow_to` is set. |
-| `intros` | `true` | send each person one intro DM per agent before anything else |
+| `intros` | `true` | send each person their intro DM before anything else (see `intro` under people) |
 | `calibrate` | `false` | the old one-DM list of lines; off by default. Lines come up one natural question at a time instead (`ask_lines`). |
 | `ask_lines` | `true` | after a ping, ask the person at most one plain question a day about one line of that kind |
 | `ask_watch` | `true` | a few days in, at a quiet moment, ask once what else to keep an eye on |
-| `intros` | `true` | one short intro DM per agent per person: hello, who it is, what it watches for them, a sign-off |
 | `team_channel_id` | | a team channel: a finding that involves several people (`extra.involves` on the Finding) becomes one post there, tagging each of them |
 | `team_channel_name` | `team` | the channel's name, for shadow labels |
 | `channel_agents` | every agent | the agents that may post in the team channel; others post through `channel_via` |
@@ -154,12 +153,12 @@ The same object can live in `team.md` inside a fenced block that starts with ` `
   "people": [
     {"name": "Mina", "chat_id": "U0000000002", "tz": "America/New_York", "working_hours": "09:00-19:00",
      "working_days": "mon-sat", "quiet_hours": "22:00-08:00", "daily_cap": 4, "manager": "Sam",
-     "short": {"marketing": "ads"}, "approves": {"meta.*": {}, "google_ads.*": {"max_change_pct": 20}}}
+     "digest_at": "09:15", "approves": {"meta.*": {}, "google_ads.*": {"max_change_pct": 20}}}
   ],
   "kinds": {
-    "ads.*": {"agent": "marketing", "owner": "Mina", "area": "Meta and Google ad spend", "readers": ["Ravi"]},
+    "ads.*": {"agent": "marketing", "owner": "Mina", "area": "Meta and Google ad spend", "type": ["Ad", "Meta", "Google"], "readers": ["Ravi"]},
     "ads.creator_ship_pending": {"agent": "marketing", "owner": "Mina", "area": "creator shipments",
-                                 "escalate_after_reminders": 1, "escalate_also": ["Ravi"]}
+                                 "type": "Creator shipment", "escalate_after_reminders": 1, "escalate_also": ["Ravi"]}
   },
   "escalate_to": "Sam",
   "unanswered_red_hours": 2
@@ -178,10 +177,10 @@ The same object can live in `team.md` inside a fenced block that starts with ` `
 | `quiet_hours` | `22:00-08:00` | pings wait until these end (unless red and `red_in_quiet_hours`) |
 | `daily_cap` | `3` | pings a day; past it, non-red items go to the digest |
 | `manager` | none | the person looped in when this person's item is still unanswered (and still open) after the reminders. Must be a name in `people`. None: escalation stops at this person; their unanswered items stay in their own daily summary, one line a day, until they close. A manager is also served by the agents of their reports' kinds (one intro each), and may approve in place of an action row's approver they manage. Not used in a one-person install. |
-| `short` | | `{"<agent>": "plain words"}`: how this person's area is named to their manager in that agent's intro ("If Mina (ads) hasn't picked something up, I'll loop you in."). Without it, the kinds rows' `area` words are used. |
+| `digest_at` | the agent's `digest_at`, else working start + 30 minutes | `"HH:MM"`: when this person's daily summary goes out, in their own time |
 | `approves` | `{}` | action types this person may approve, with optional terms: `{"meta.*": {}, "*": {}}`. Terms may carry `max_change_pct` and `max_amount`, used when the action row does not set them. |
 | `red_in_quiet_hours` | `false` | red pings go out during quiet hours |
-| `intro` | | `{"<agent>": "text"}` replaces the own-area part of this person's intro from that agent (a manager's "I'll loop you in" line and the sign-off are still added) |
+| `intro` | | `{"<agent>": "text"}`: this person's one intro, sent verbatim and only from that agent. Every other agent sends them no intro. Without it, each agent that has something of theirs builds one from the kinds rows' `area` words; an agent with nothing of theirs sends none. A manager's line ("If Asha, Leo or Mina haven't picked something up after a few reminders, I'll let you know.", or "And if ..." after their own areas) goes in ONE agent's intro only: the agent covering most of their reports' areas. |
 
 ### kinds
 
@@ -194,6 +193,8 @@ Maps a finding's kind to its agent and owner. A kind not listed falls to the lon
 | `escalate_after_reminders` | how many unanswered reminders before the owner's manager is looped in, for this kind (overrides the `harness.json` value, default 3). For example `1` for something that can't wait two days. |
 | `escalate_also` | `["Name", ...]`: people to tell as well when it reaches the manager step. With `team_channel_id` set in `harness.json`, the manager step becomes ONE post in the team channel tagging the manager and these people, and the owner gets "I've looped in A and B." Each name must be in `people`. |
 | `area` | plain words for intros ("Meta and Google ad spend") |
+| `type` | what this kind's things are, as a string or a list of allowed openings (`"Product"`, `["Ad", "Meta", "Google"]`). Every line a person reads (line 1, the digest line, reminders, the manager's line, the closing line) must open with it; one that doesn't gets the first type put in front ("Product: We should order 400 now.", "Ad Summer sale: 0 orders today.") and the fix is logged in the run's `type_problems`. Without it, the watcher's `type_prefix` is used; with neither, nothing is enforced. |
+| `type_join` | optional: how the type leads into a name in the short follow-up lines (`"Container for"` turns "Lynx: 3 days late." into "Container for Lynx: 3 days late.") |
 | `readers` | people who get new items of this kind in their digest, "for your information" |
 
 `escalate_to` gets a message that could not be delivered when `dm_fallback_to` is not set, and hears about broken watchers when neither `tech_owners` nor `dm_fallback_to` names someone; it plays no part in the reminder ladder. `unanswered_red_hours` (default 2) is the clock gap between reminders on an urgent (red) item; its manager is looped in after 1 unanswered reminder.
@@ -206,7 +207,7 @@ For a one-person install (`"solo": true` in `harness.json`), the file has one pe
 {
   "people": [{"name": "Sam", "chat_id": "300000001", "tz": "America/New_York", "working_hours": "08:00-20:00",
               "working_days": "mon-sun", "quiet_hours": "22:00-07:00", "daily_cap": 5, "approves": {"*": {}}}],
-  "kinds": {"calendar.*": {"agent": "assistant", "owner": "Sam", "area": "your calendar"}}
+  "kinds": {"calendar.*": {"agent": "assistant", "owner": "Sam", "area": "your calendar", "type": "Calendar"}}
 }
 ```
 
@@ -325,5 +326,7 @@ PROACTIVE_HARNESS_HTTP_TOKEN=
 | `lookback_hours` | `72` | dated findings (a request, an approval, a due date, a PO date, an ETA) older than this are never alerted; see [watchers.md](watchers.md#dated-findings-and-the-lookback) |
 | `watch_from` | | an explicit ISO date or datetime (`"2026-12-01"`, `"2026-12-01T00:00:00+05:30"`) to use instead of `lookback_hours`. At go-live, `proactive-harness go-live` stores it (or now minus `lookback_hours`) in the ledger, and that stored value wins from then on. |
 | `max_per_person_per_tick` | `2` | at most this many messages to one person per tick; the rest wait their turn, in order (urgent reminders are exempt) |
+| `min_gap_minutes` | `25` | live mode: at least this long between any two messages to one person. Urgent items (red) and direct answers to what they just said are exempt. The most important go first, then the oldest; the intro goes on its own. Line questions wait for a quiet moment: not within 2 hours of a daily summary, and not within 1 hour of a ping unless the person just replied. `0` turns spacing off. Not used in shadow mode. |
+| `shadow_batch_note` | `true` | shadow mode: put "[test: in live use these would arrive spread across the day]" at the top of a batch of 2 or more messages, at most once every 30 minutes |
 
 A watcher entry can also carry `"label"` (how health messages name it, e.g. "Shop stock check") and `"timeout"` in seconds (default 300). See [how-it-works.md](how-it-works.md).

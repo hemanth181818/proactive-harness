@@ -7,7 +7,7 @@
    "red_in_quiet_hours": false, "approves": {"meta.*": {}, "google_ads.*": {}}}
  ],
  "kinds": {
-  "ads.*": {"agent": "marketing", "owner": "Mina", "area": "Meta and Google ad spend"}
+  "ads.*": {"agent": "marketing", "owner": "Mina", "area": "Meta and Google ad spend", "type": ["Meta", "Google Ads", "Ad"]}
  },
  "escalate_to": "Sam"
 }

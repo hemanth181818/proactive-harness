@@ -13,7 +13,7 @@ python3 -m proactive_harness.cli --config examples/shopify-stock/harness.json wa
 The sample data finds four products. Three become messages on the first run (the rest are baselined), for example:
 
 ```
-@Ravi Black Tee M has 6 days of stock left; a reorder takes 30 days.
+@Ravi Product Black Tee M has 6 days of stock left; a reorder takes 30 days.
 Why: It sells 8 a day over the last 28 days and none is on order (line not yet confirmed by you).
 Do: Order 440 units today.
 ```

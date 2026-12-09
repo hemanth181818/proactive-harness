@@ -31,7 +31,7 @@ def on_day(d, today):
         return "today"
     if d == today + timedelta(days=1):
         return "tomorrow"
-    return f"on {d.strftime('%a')} {day(d, today)}"
+    return f"on {day(d, today)}"
 
 
 def ago(t, today):
@@ -98,9 +98,9 @@ def clashes(ctx):
             move = f"Move the {plain(newer)} to {clock(slot.astimezone(tz))}" if slot else \
                 f"Move the {plain(newer)} to another day"
             when = on_day(d, today)
-            what = (f"Your {clock(a['start'].astimezone(tz))} {plain(a)} clashes with your {plain(b)} "
+            what = (f"Calendar: your {clock(a['start'].astimezone(tz))} {plain(a)} clashes with your {plain(b)} "
                     f"at {clock(b['start'].astimezone(tz))} {when}.")
-            date_words = f"{d.strftime('%a')} {day(d, today)}"
+            date_words = day(d, today)
             out.append(Finding(
                 kind="calendar.clash", entity=f"clash:{a.get('uid')}|{b.get('uid')}",
                 severity="red" if d == today else "amber",
@@ -114,10 +114,10 @@ def clashes(ctx):
                          f"Added: {ago(newer['created'], today)} ({newer['summary']}).",
                 steps=f"Open your calendar on {date_words}.\n{move}.\n"
                       f"If it is booked with someone else, tell them the new time.",
-                line=f"{a['summary']} and {b['summary']} clash {when}. {move}.",
+                line=f"Calendar: {a['summary']} and {b['summary']} clash {when}. {move}.",
                 deadline=True,
-                remind=f"The {plain(a)} and the {plain(b)} still clash {when}. {move}?",
-                closed=f"Closed: the clash on {date_words} is gone.",
+                remind=f"Calendar: the {plain(a)} and the {plain(b)} still clash {when}. {move}?",
+                closed=f"Closed: calendar clash on {date_words} is gone.",
             ))
     return out
 
@@ -147,10 +147,10 @@ def flight_buffer(ctx):
         if busy:
             last = max(busy, key=lambda e: e["end"])
             gap = int((dep - last["end"].astimezone(tz)).total_seconds() // 60)
-            what = f"Your {clock(dep)} {where} {when} leaves {gap} minutes after the end of {plain(last)}."
+            what = f"Calendar: your {clock(dep)} {where} {when} leaves {gap} minutes after the end of {plain(last)}."
             do = f"Move {plain(last)} to end by {clock(leave_by)}"
         else:
-            what = f"Your {clock(dep)} {where} {when} has nothing booked to get you to the airport."
+            what = f"Calendar: your {clock(dep)} {where} {when} has nothing booked to get you to the airport."
             do = f"Book a ride to the airport for {clock(leave_by)}"
         red = dep - now <= timedelta(hours=24)
         out.append(Finding(
@@ -164,10 +164,10 @@ def flight_buffer(ctx):
                      + "".join(f"Before it: {e['summary']} until {clock(e['end'].astimezone(tz))}.\n" for e in busy)
                      + ("Ride: none booked." if not ride else f"Ride: {ride[0]['summary']}."),
             steps=f"{do}.\nBook a ride to the airport for {clock(leave_by)} and add it to your calendar.",
-            line=f"{f['summary']} {when}: leave by {clock(leave_by)}. {do}.",
+            line=f"Calendar: {f['summary']} {when}, leave by {clock(leave_by)}. {do}.",
             deadline=True,
-            remind=f"Your {where} is {when} at {clock(dep)}. {do}?",
-            closed=f"Closed: you have time to get to the airport for the {clock(dep)} flight.",
+            remind=f"Calendar: your {where} is {when} at {clock(dep)}. {do}?",
+            closed=f"Closed: calendar has time to get to the airport for the {clock(dep)} flight.",
             tv={"buffer_minutes": buffer_min},
         ))
     return out
@@ -197,15 +197,15 @@ def no_link(ctx):
             severity="red" if mins <= 30 else "amber", band="starting" if mins <= 30 else "soon",
             band_rank=2 if mins <= 30 else 1,
             summary=f"{e['summary']} at {clock(start)} has no link",
-            what=f"Your {clock(start)} {plain(e)} starts in {mins:.0f} minutes and has no video link.",
+            what=f"Calendar: your {clock(start)} {plain(e)} starts in {mins:.0f} minutes and has no video link.",
             why=f"The invite says {short(e['location'] or 'nothing about where', 30)}, with no link in it; {sent}.",
             do=do,
             evidence=f"Meeting: {e['summary']} at {clock(start)}.\nWhere: {e['location'] or 'not set'}.\n"
                      f"People: {', '.join(p['name'] for p in others)}.",
             steps=f"{do}.\nCheck the link opens before {clock(start)}.",
-            line=f"{e['summary']} at {clock(start)} has no video link. {do}.",
+            line=f"Calendar: {e['summary']} at {clock(start)} has no video link. {do}.",
             deadline=True,
-            remind=f"{e['summary']} at {clock(start)} still has no link. {do}?",
-            closed=f"Closed: {e['summary']} has a link now.",
+            remind=f"Calendar: {e['summary']} at {clock(start)} still has no link. {do}?",
+            closed=f"Closed: calendar {e['summary']} has a link now.",
         ))
     return out

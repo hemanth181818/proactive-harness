@@ -5,6 +5,7 @@
    "working_days": "mon-sun", "quiet_hours": "22:00-07:00", "daily_cap": 3, "approves": {"*": {}}}
  ],
  "kinds": {
-  "bills.*": {"agent": "assistant", "owner": "Sam", "area": "your bills and card charges"}
+  "bills.*": {"agent": "assistant", "owner": "Sam", "area": "your bills and card charges", "type": "Bill"},
+  "bills.unusual": {"agent": "assistant", "owner": "Sam", "area": "unusual card charges", "type": "Card charge"}
  }
 }

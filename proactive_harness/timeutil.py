@@ -163,3 +163,37 @@ def iso(dt: datetime) -> str:
 
 def from_iso(s: str) -> datetime:
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+# ---- time in plain words (every message a person reads is anchored in time) --------------------------------
+def clock(lt) -> str:
+    """A local time in plain words: '4:30 pm', '10:05 am'."""
+    h = lt.hour % 12 or 12
+    return f"{h}:{lt.minute:02d} {'am' if lt.hour < 12 else 'pm'}"
+
+
+def day_name(d) -> str:
+    """'Mon 8 Dec' (no %-d, so it works on Windows too)."""
+    return f"{d.strftime('%a')} {d.day} {d.strftime('%b')}"
+
+
+def when_words(h, at, now) -> str:
+    """When something happened, relative to the reader's own day (h: their Hours): 'this morning (10:05 am)',
+    'this afternoon (2:30 pm)', 'this evening (7:10 pm)', 'yesterday 4:30 pm', 'Tue 8 Dec, 4:30 pm'."""
+    la, ln = h.local(at), h.local(now)
+    if la.date() == ln.date():
+        part = "morning" if la.hour < 12 else "afternoon" if la.hour < 17 else "evening"
+        return f"this {part} ({clock(la)})"
+    if (ln.date() - la.date()).days == 1:
+        return f"yesterday {clock(la)}"
+    return f"{day_name(la.date())}, {clock(la)}"
+
+
+def ago(at, now) -> str:
+    """'12 minutes ago', '5 hours ago', '3 days ago'."""
+    hrs = (now - at).total_seconds() / 3600
+    if hrs < 1:
+        return f"{max(1, round(hrs * 60))} minutes ago"
+    if hrs < 48:
+        return f"{round(hrs)} hours ago"
+    return f"{round(hrs / 24)} days ago"

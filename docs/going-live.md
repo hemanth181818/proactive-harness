@@ -50,17 +50,19 @@ In `harness.json`, delete the `"shadow_to"` line (or set it to `null`). Set `"in
 proactive-harness serve
 ```
 
-or restart the service. On the first tick each person gets one intro DM per agent, before anything else:
+or restart the service. On the first tick each person gets their intro, before anything else. Each agent that has something of theirs introduces itself; a person's written `intro` in the team file replaces that with one intro, from that agent only:
 
 ```
 Hi Mina, Marketing here. I'll keep an eye on Meta and Google ad spend and message you when something there needs you. Have a great day.
 ```
 
-A manager's intro adds one line about their team, and someone who only manages gets just that line:
+A manager's line about their team goes in one intro only, from the agent that covers most of their people's areas. Someone who only manages there gets just that line:
 
 ```
-Hi Sam, Marketing here. If Mina (ads) hasn't picked something up, I'll loop you in. Talk soon.
+Hi Sam, Marketing here. If Leo or Mina haven't picked something up after a few reminders, I'll let you know. Talk soon.
 ```
+
+After the intro, messages to one person are spaced at least `min_gap_minutes` (25) apart, except urgent ones and direct answers.
 
 In a one-person install the intro talks to you directly ("I'll message you when ..."), with no "owner" wording, and `shadow_to` was already your own id, so going live only removes the test label.
 

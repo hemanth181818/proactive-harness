@@ -13,7 +13,7 @@ python3 -m proactive_harness.cli --config examples/personal-inbox/harness.json w
 The sample export finds two threads, for example:
 
 ```
-Asha's email "Contract for Monday" has waited 17 hours for your reply.
+Email from Asha: "Contract for Monday" has waited 17 hours for your reply.
 Why: Asha wrote twice in this thread, last yesterday at 7:05 pm, and is on your VIP list (line not yet confirmed by you).
 Do: Reply to Asha today, even with a one-line holding answer.
 ```

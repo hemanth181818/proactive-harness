@@ -13,13 +13,13 @@ python3 -m proactive_harness.cli --config examples/personal-bills/harness.json w
 The sample export finds three things, for example:
 
 ```
-Your Starlight TV subscription of $17.99 renews in 2 days, on 12 Dec.
+Bill: your Starlight TV subscription of $17.99 renews in 2 days, on Sat 12 Dec.
 Why: It charged on the 12th in each of the last 3 months, the same amount each time.
-Do: Cancel Starlight TV before 12 Dec if you no longer use it.
+Do: Cancel Starlight TV before Sat 12 Dec if you no longer use it.
 ```
 
 ```
-Pinecone Power charged $214.60 on 8 Dec, 2.6 times your usual $82.10.
+Card charge: Pinecone Power charged $214.60 on Tue 8 Dec, 2.6 times your usual $82.10.
 Why: The 3 charges before it were $79.40 to $85.20 (line not yet confirmed by you).
 Do: Check the Pinecone Power statement and dispute the charge if it is wrong.
 ```

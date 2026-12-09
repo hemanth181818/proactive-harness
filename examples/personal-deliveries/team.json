@@ -5,6 +5,6 @@
    "working_days": "mon-sun", "quiet_hours": "22:00-07:00", "daily_cap": 3, "approves": {"*": {}}}
  ],
  "kinds": {
-  "delivery.*": {"agent": "assistant", "owner": "Sam", "area": "your parcels"}
+  "delivery.*": {"agent": "assistant", "owner": "Sam", "area": "your parcels", "type": "Parcel"}
  }
 }

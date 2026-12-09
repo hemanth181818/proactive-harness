@@ -7,7 +7,7 @@
    "approves": {"supply.*": {}}}
  ],
  "kinds": {
-  "stock.*": {"agent": "supply", "owner": "Ravi", "area": "stock and reorders"}
+  "stock.*": {"agent": "supply", "owner": "Ravi", "area": "stock and reorders", "type": "Product"}
  },
  "escalate_to": "Sam"
 }

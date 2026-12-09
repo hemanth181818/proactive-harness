@@ -32,12 +32,13 @@ List the file in `harness.json`:
 "watchers": [{"file": "watchers/stock_cover.py"}]
 ```
 
-`@watcher(kind, agent=None, every="0 * * * *", first_n=3, per_run_n=3, ping_n=1)`:
+`@watcher(kind, agent=None, every="0 * * * *", first_n=3, per_run_n=3, ping_n=1, type_prefix=None)`:
 
 - `kind`: what this watcher reports, for example `stock.reorder`. The team file maps it to an owner and an agent.
 - `agent`: which agent sends it. The `harness.json` entry's `agent` wins.
 - `every`: a 5-field cron expression in the install's `tz`, or `15m`, `2h`, `daily 10:00`. The `harness.json` entry's `every` wins.
 - `first_n`, `per_run_n`, `ping_n`: see "What becomes a message" below.
+- `type_prefix`: what this watcher's things are (`"Product"`, or a list of allowed openings). Every line a person reads opens with it. The team file's kinds row `type` wins; a `run` or `file` entry in `harness.json` can also carry `"type_prefix"`.
 
 A full example is in `examples/shopify-stock/`. For one person, the `examples/personal-*` folders (calendar, bills, deliveries, price watch, inbox) read an export through a read-only `python` source and call it with `ctx.source(name, path)`.
 
@@ -64,7 +65,10 @@ From `proactive_harness.sdk`:
 |---|---|
 | `money(v)` | `$3,190` with the install's currency |
 | `short(name, n=48)` | a display name safe for the composer: no markdown, capped length |
-| `day(d)` | `7 Dec`, with the year when it is not this year |
+| `day(d)` | `Mon 7 Dec`, with the weekday, and the year when it is not this year |
+| `as_of_text(at, now)` | a data time in plain words, in the install's `tz`: `as of 9:10 am today`, `as of yesterday 6:00 pm`, `as of Mon 7 Dec, 4:30 pm` |
+| `stamp(findings, as_of)` | give every finding without one the same `as_of` (one data pull, one time) |
+| `with_type(types, text)`, `typed(types, text)` | put a type in front of a line, or check that it opens with one (emit does this for you) |
 | `why(text, unconfirmed)` | the Why line; when the line is still a guess it ends with "(line not yet confirmed by you)" and still fits 160 characters |
 | `unconfirmed(cfg, kind, *keys)` | whether any of those lines is not yet confirmed by its owner |
 | `T(cfg, kind, key, default)` | the same as `ctx.T` outside a watcher |
@@ -121,6 +125,7 @@ A full example is in `examples/ads-no-orders/`.
 | `esc` | what the owner's manager is told when they are looped in after the reminders. `{owner}` becomes the owner's name. |
 | `dated` | for event-style findings: when the record that triggers it happened or last changed (a request, an approval, a due date, a PO date, an ETA), as a date, a datetime or an ISO string. Older than `watch_from`: never alerted. Leave it out for state findings. See below. |
 | `closed` | the one line sent if the item clears on its own |
+| `as_of` | for data that isn't live: when it is from, in plain words ("stock as of 9:30 am today", "ad data up to Mon 7 Dec"). Added to the Why line as "(stock as of 9:30 am today)" when that fits 160 characters, else the part before the first `;`; the full text goes to the evidence. |
 | `tv` | threshold key to the measured value it was compared with, for the learning loop |
 | `action` | the change a yes would run through the gateway: `{"type", "label", "params"}`. Used only when the type is in `actions.json`. See [gateway.md](gateway.md). |
 
@@ -134,7 +139,8 @@ Each run, the watcher returns its full list. The harness then:
 - on the first run of a kind, makes events of only the top `first_n` (default 3) and baselines the rest;
 - on later runs, makes events of entities that are new to the list or whose band got worse, at most `per_run_n` (3) a run;
 - lets at most `ping_n` (1) of the new events a run ping; the rest go to the digest. Red always pings;
-- resolves anything no longer in the list, and sends its `closed` line if it was unanswered. A return later is news again.
+- resolves anything no longer in the list, and sends its `closed` line if it was unanswered. A return later is news again;
+- before any of that, puts the kind's type in front of any line that doesn't open with it (logged in the run's `type_problems`) and adds `as_of` to the Why line.
 
 The baseline is one JSON file per kind in `state_dir`.
 

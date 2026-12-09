@@ -41,11 +41,11 @@ Your own working hours, working days and quiet hours still apply. This is Sam, w
 
 ```
 Thu 08:30  watcher    the dentist booking overlaps the 3 pm call with Asha
-Thu 08:30  -> Sam     Your 3 pm call with Asha clashes with your dentist appointment at 3:15 pm today.
+Thu 08:30  -> Sam     Calendar: your 3 pm call with Asha clashes with your dentist appointment at 3:15 pm today.
                       Why: Both are on Thu 10 Dec; the dentist appointment was added yesterday.
                       Do: Move the dentist appointment to 5 pm.
            (no reply; it is today, so it is urgent)
-Thu 10:30  -> Sam     the reminder, as a reply to the first message (2 hours later)
+Thu 10:30  -> Sam     From this morning (8:30 am), red: Calendar: ... (the reminder, a reply to the first message, 2 hours later)
 Thu 12:30  -> Sam     Still waiting on this: ... Shall I keep it in your daily summary?
                       (urgent: the nudge after 1 unanswered reminder, 2 hours on)
 Fri, Sat   summary    one line a day in Sam's daily summary
@@ -62,20 +62,21 @@ This is a deadline item, an example of stock running out. The owner is Asha, her
 
 ```
 Tue 15:10  watcher    Tripod Y: 9 days of stock left, the next order lands in 21 days.
-Tue 15:10  -> Asha    <@Asha> Tripod Y runs out in 9 days; the next order lands in 21.
-                      Why: selling 46 a day, 414 in stock, no order placed since 2 Nov.
+Tue 15:10  -> Asha    <@Asha> Product Tripod Y runs out in 9 days; the next order lands in 21.
+                      Why: selling 46 a day, 414 in stock, no order placed since Mon 2 Nov (stock as of 3:00 pm today).
                       Do: Order 1,300 units today.
            (no reply)
-Wed 11:10  -> Asha    Still open: Tripod Y, now 8 days of stock (was 9). Order 1,300 today?
+Wed 11:10  -> Asha    From yesterday 3:10 pm: Product Tripod Y, now 8 days of stock (was 9). Order 1,300 today?
                       (reminder 1, a reply to the original message, leading with what changed; 5 working
                       hours after the ping: 3h50 on Tue before 19:00, then 1h10 on Wed)
 Wed 16:10  -> Asha    reminder 2: reminder 1 was Wednesday's first touch, so 5 working hours later
 Thu 10:00  -> Asha    reminder 3: the day's second touch came already, so the next working-day start
-Thu 15:00  -> Owen    Owen, Asha hasn't picked this up after 3 reminders: Tripod Y, 7 days of stock left.
+Thu 15:00  -> Owen    Owen, Asha hasn't picked this up after 3 reminders: Product Tripod Y, 7 days of stock left.
                       Can you take it or nudge Asha?
            -> Asha    I've looped in Owen.
                       (5 working hours after reminder 3; still unanswered and still open)
 Fri ...    summaries  one line a day in both Asha's and Owen's daily summaries until it closes
+                      ("Fri 11 Dec, 1 small thing:\n1. From Tue 8 Dec, 3:10 pm: Product Tripod Y ...")
 Mon 11:20  Asha       done
            -> Asha    Noted. I'll check the result tomorrow and in a week.
 Tue        watcher    the order shows up in the incoming list: the item resolves, with one closing line to Asha and Owen if it was still open
@@ -100,6 +101,18 @@ Urgent (red) items in a team, whether red when sent or turning red later:
 
 - They are reminded every 2 hours on the clock (the team file's `unanswered_red_hours`). An item that just turned red gets a reminder at once.
 - The manager is looped in after 1 unanswered reminder.
+
+## What every message carries
+
+- **What the thing is.** Every line a person reads opens with its type: "Product Tripod Y ...", "Ad Summer sale: ...", "Invoice: ...". The type comes from the kinds row's `type` in the team file, else the watcher's `type_prefix`. A line that doesn't open with it gets it put in front, and the run logs the fix in `type_problems`, so a watcher author can see it. Someone who doesn't know a product or campaign name still knows what the message is about.
+- **When.** Reminders say when the first message went, in the reader's own day: "From this morning (10:05 am): ...", "From yesterday 4:30 pm: ...", "From Tue 8 Dec, 4:30 pm: ...". The daily summary opens with the day: "Wed 10 Dec, 3 small things:". Dates carry the weekday ("Sat 19 Dec"). Data that isn't live says when it is from: a finding's `as_of` ("stock as of 9:30 am today") is added to the Why line when it fits 160 characters, else its short form (up to the first `;`) is, and the full text goes to the "why" reply. Times are in the person's time zone, else the install's `tz`.
+
+## Spacing
+
+- **A gap between messages.** In live mode, at least `min_gap_minutes` (25) pass between any two messages to one person. Urgent (red) items and direct answers to what they just said are exempt. The most important go first, then the oldest. The intro goes on its own.
+- **Questions at a quiet moment.** A line question waits until the person has had no daily summary for 2 hours and no ping for 1 hour (or they just replied to something, which is a natural moment to ask).
+- **The daily summary** goes at the person's `digest_at`, else the agent's, else their working start plus 30 minutes.
+- **Shadow mode** compresses time: messages are not spaced, and a batch opens with "[test: in live use these would arrive spread across the day]" (`shadow_batch_note`).
 
 ## Nights, weekends and holidays
 

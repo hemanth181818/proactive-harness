@@ -10,7 +10,9 @@ most important first, and hands it to emit(). emit() decides what becomes an eve
   * later runs: only entities that are new to the list, or whose band got worse, up to `per_run_n` a run;
   * at most `ping_n` of the new events a run ask for a ping, the rest ask for a digest line (red always pings);
   * anything no longer in the list is resolved (resolve_missing), and dropped from the baseline, so a return is news;
-  * a dated (event-style) finding older than watch_from() is never alerted: see Finding.dated and watch_from().
+  * a dated (event-style) finding older than watch_from() is never alerted: see Finding.dated and watch_from();
+  * every line opens with what the thing is (the kinds row "type" in team.md) and data that isn't live says when it
+    is from (Finding.as_of): see proactive_harness.sdk.findings.anchor().
 
 The 3 lines are written here, deterministically, from the facts (what / why / do), and stored on the event in
 numbers["compose"]; the judge (judge.py) passes them to proactive_harness submit(), whose checks have the last word.
@@ -23,6 +25,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from proactive_harness.timeutil import tz_of
+from proactive_harness.sdk.findings import anchor, as_of_text, stamp, type_prefix, typed, with_type  # noqa: F401
 
 STATE_DIR = os.environ.get("PROACTIVE_HARNESS_WATCH_STATE", r"watchers\state")
 OPEN = ("pending", "queued", "posted", "snoozed", "approved", "digest", "digest_sent")
@@ -54,6 +57,8 @@ class Finding:
     closed: str = ""               # the one line sent if it clears on its own
     tv: dict = field(default_factory=dict)  # threshold key -> the measured value it was compared with (learning)
     action: dict | None = None     # the change a yes would run through the gateway (steps while writes are off)
+    as_of: str = ""                # data that isn't live: when it is from ("stock as of 9:10 am today"); emit adds it
+                                   # to the Why line
     dated: object = None           # event-style findings: when the record that triggers it happened or last changed
                                    # (a request, an approval, a due date, a PO date, an ETA): a date, datetime or ISO
                                    # string. Older than watch_from(): never alerted. History still feeds baselines and
@@ -162,14 +167,18 @@ def fresh_start(cfg, now: datetime | None = None, *, state_dir: str | None = Non
 
 
 def emit(cfg, agent: str, kind: str, findings: list[Finding], *, first_n: int = 3, per_run_n: int = 3,
-         ping_n: int = 1, state_dir: str | None = None, now: datetime | None = None, dry: bool = False) -> dict:
+         ping_n: int = 1, state_dir: str | None = None, now: datetime | None = None, dry: bool = False,
+         type_prefix=None) -> dict:
     """Turn one kind's full finding list into events. Returns counts and the refs touched."""
     s = cfg.store
     findings = recent(cfg, findings, now)  # old dated items are never alerted; state findings carry no date
+    problems = anchor(cfg, kind, findings, type_prefix)  # the type in front of every line, and when the data is from
     st = load_state(kind, state_dir)
     seen: dict = st.get("seen", {})
     already = open_entities(s, kind)
     out = {"kind": kind, "found": len(findings), "new": [], "changed": [], "same": 0, "resolved": [], "baseline": 0}
+    if problems:
+        out["type_problems"] = problems
 
     fresh = [f for f in findings if f.entity not in already]
     if not st.get("init"):
@@ -239,12 +248,12 @@ def short(name: str, n: int = 48) -> str:
 
 
 def day(d, today=None) -> str:
-    """'2026-12-07' or a date -> '7 Dec'; with the year when it isn't this year ('4 Apr 2029')."""
+    """'2026-12-07' or a date -> 'Mon 7 Dec' (with the weekday); with the year when it isn't this year."""
     from datetime import date as _date
     if isinstance(d, str):
         d = datetime.strptime(d[:10], "%Y-%m-%d").date()
     y = (today or _date.today()).year
-    return f"{d.day} {d.strftime('%b')}" + (f" {d.year}" if d.year != y else "")
+    return f"{d.strftime('%a')} {d.day} {d.strftime('%b')}" + (f" {d.year}" if d.year != y else "")
 
 
 def why(base: str, unconfirmed: bool) -> str:

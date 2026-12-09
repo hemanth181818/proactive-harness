@@ -10,7 +10,10 @@ most important first, and hands it to emit(). emit() decides what becomes an eve
   * later runs: only entities that are new to the list, or whose band got worse, up to `per_run_n` a run;
   * at most `ping_n` of the new events a run ask for a ping, the rest ask for a digest line (red always pings);
   * anything no longer in the list is resolved (resolve_missing), and dropped from the baseline, so a return is news;
-  * a dated (event-style) finding older than watch_from() is never alerted: see Finding.dated and watch_from().
+  * a dated (event-style) finding older than watch_from() is never alerted: see Finding.dated and watch_from();
+  * every line a person reads opens with what the thing is (the kinds row's "type", else the watcher's
+    type_prefix): a line that doesn't gets the type put in front, and the fix is logged in "type_problems";
+  * data that isn't live says when it is from: Finding.as_of goes into the Why line (see anchor()).
 
 The 3 lines are written here, deterministically, from the facts (what / why / do), and stored on the event in
 numbers["compose"]; the judge (sdk/judge.py) passes them to submit(), whose checks have the last word.
@@ -54,6 +57,8 @@ class Finding:
     closed: str = ""               # the one line sent if it clears on its own
     tv: dict = field(default_factory=dict)  # threshold key -> the measured value it was compared with (learning)
     action: dict | None = None     # the change a yes would run through the gateway (steps while writes are off)
+    as_of: str = ""                # data that isn't live: when it is from, in plain words ("stock as of 9:10 am today",
+                                   # "ad data up to Mon 7 Dec"); emit adds it to the Why line (see anchor())
     dated: object = None           # event-style findings: when the record that triggers it happened or last changed
                                    # (a request, an approval, a due date, a PO date, an ETA): a date, datetime or ISO
                                    # string. Older than watch_from(): never alerted. History still feeds baselines and
@@ -161,15 +166,137 @@ def fresh_start(cfg, now: datetime | None = None, *, state_dir: str | None = Non
     return {"watch_from": wf.isoformat(), "dropped": len(dropped), "state_cleared": cleared}
 
 
+def type_prefix(cfg, kind: str, declared=None) -> tuple:
+    """What a kind's things are, as the allowed openings of every line: the team file's kinds row "type" (a string
+    or a list, e.g. "Ad" or ["Ad", "Meta", "Google"]), else what the watcher declares (type_prefix=). () when
+    neither says, and then nothing is enforced. The first one is the one put in front."""
+    team = getattr(cfg, "team", None)
+    row = team.row_for(kind) if team is not None else {}
+    t = row.get("type") or declared
+    if not t:
+        return ()
+    return (t,) if isinstance(t, str) else tuple(x for x in t if x)
+
+
+def _join(cfg, kind: str) -> str:
+    """A kinds row's optional "type_join": how the type leads into a name ("Container for" -> "Container for Lynx")."""
+    team = getattr(cfg, "team", None)
+    return (team.row_for(kind) if team is not None else {}).get("type_join") or ""
+
+
+def typed(types, text: str, join: str = "") -> bool:
+    """Whether a line opens with its type ("the "/"The " and "Closed: " in front are fine). True when no type."""
+    pre = tuple(types or ()) + ((join,) if join else ())
+    t = (text or "").strip()
+    for lead in ("Closed: ", "the ", "The "):
+        if t.startswith(lead):
+            t = t[len(lead):]
+    return not pre or any(t.lower().startswith(p.lower()) for p in pre)
+
+
+_NAME_LED = re.compile(r"^((?:[^:,;.]|\.(?=\S)){1,60}?)(:\s.*)$")  # a name (no sentence break), then ": "
+
+
+def with_type(types, text: str, join: str = "") -> str:
+    """Put the type in front of a line that doesn't open with it:
+
+        "Summer sale ad: 0 orders today."   -> "Ad Summer sale: 0 orders today."   (a name, then a colon)
+        "956 tickets open vs 600 usually."  -> "Support: 956 tickets open vs 600 usually."
+        "We should order 400 now."          -> "Product: We should order 400 now."
+        "Closed: Summer sale has orders."   -> "Closed: Ad: Summer sale has orders."
+        with join "Container for": "Lynx: 3 days late." -> "Container for Lynx: 3 days late."
+    """
+    types = tuple(types or ())
+    if not text or not types or typed(types, text, join):
+        return text
+    if text.startswith("Closed: "):
+        return "Closed: " + with_type(types, text[len("Closed: "):], join)
+    body = text[4:] if text.startswith(("the ", "The ")) else text
+    if join:
+        return f"{join} {body}"
+    pre = types[0]
+    m = _NAME_LED.match(body)
+    if m and not re.match(r"^[\d,.]+%? ", body):
+        name = m.group(1)
+        last = pre.split()[-1]
+        if name.lower().endswith(" " + last.lower()):  # "Summer sale ad" with type "Ad": don't say it twice
+            name = name[: -len(last) - 1]
+        return f"{pre} {name}{m.group(2)}"
+    return f"{pre}: {text}"
+
+
+def stamp(findings: list, as_of: str) -> list:
+    """Give every finding without one the same as_of (one data pull, one time)."""
+    for f in findings:
+        f.as_of = f.as_of or as_of
+    return findings
+
+
+def as_of_text(at, now=None) -> str:
+    """A data timestamp in plain words for the Why line, in the install's time zone (harness.json "tz"):
+    'as of 9:10 am today', 'as of yesterday 6:00 pm', 'as of Mon 7 Dec, 4:30 pm'."""
+    from ..timeutil import clock, day_name
+    a = as_dt(at)
+    if a is None:
+        return ""
+    tz = tz_of(None)
+    a = a.astimezone(tz)
+    n = (now or datetime.now(timezone.utc)).astimezone(tz)
+    if a.date() == n.date():
+        return f"as of {clock(a)} today"
+    if (n.date() - a.date()).days == 1:
+        return f"as of yesterday {clock(a)}"
+    return f"as of {day_name(a.date())}, {clock(a)}"
+
+
+def anchor(cfg, kind: str, findings: list, declared_type=None) -> list[str]:
+    """Run by emit before anything is stored. Two things every line a person reads must carry:
+
+    * what the thing is: what/line/remind/esc/closed that don't open with the kind's type get it put in front
+      (with_type; the row's "type_join" is used for the short follow-up lines only, since line 1 is a full
+      sentence); each fix is returned, and emit logs them in "type_problems";
+    * when the data is from: a finding's as_of joins the Why line ("3 days of cover (stock as of 9:30 am today).")
+      when that fits 160 characters; else the short form before any ";", and the full text goes to the evidence
+      (the "why" reply)."""
+    problems = []
+    types, join = type_prefix(cfg, kind, declared_type), _join(cfg, kind)
+    for f in findings:
+        if not types:
+            break
+        if f.what and not typed(types, f.what, join):
+            problems.append(f"{f.entity}: line 1 doesn't start with {types[0]!r}")
+            f.what = with_type(types, f.what)  # line 1 is a full sentence: "Type: ..." (or "Type Name: ..."), never the join
+        for fld in ("line", "remind", "esc", "closed"):  # the follow-ups open with the type too
+            v = getattr(f, fld, "")
+            if v and not typed(types, v, join):
+                problems.append(f"{f.entity}: {fld} doesn't start with {types[0]!r}")
+                setattr(f, fld, with_type(types, v, join))
+    for f in findings:
+        if f.as_of and f.as_of not in f.why:
+            longer = (f.why.rstrip(". ") + f" ({f.as_of}).") if f.why else f"{f.as_of[:1].upper()}{f.as_of[1:]}."
+            if len(longer) <= 160:
+                f.why = longer
+            else:  # too long for the Why line: the short form goes in, the detail goes to the "why" reply
+                alt = f.why.rstrip(". ") + f" ({f.as_of.split(';')[0]})."
+                f.why = alt if len(alt) <= 160 else f.why
+                f.evidence = (f.evidence + " " if f.evidence else "") + f"Data: {f.as_of}."
+    return problems
+
+
 def emit(cfg, agent: str, kind: str, findings: list[Finding], *, first_n: int = 3, per_run_n: int = 3,
-         ping_n: int = 1, state_dir: str | None = None, now: datetime | None = None, dry: bool = False) -> dict:
-    """Turn one kind's full finding list into events. Returns counts and the refs touched."""
+         ping_n: int = 1, state_dir: str | None = None, now: datetime | None = None, dry: bool = False,
+         type_prefix=None) -> dict:
+    """Turn one kind's full finding list into events. Returns counts and the refs touched. type_prefix: what this
+    watcher's things are ("Ad"), used when the kinds row has no "type"."""
     s = cfg.store
     findings = recent(cfg, findings, now)  # old dated items are never alerted; state findings carry no date
+    problems = anchor(cfg, kind, findings, type_prefix)
     st = load_state(kind, state_dir)
     seen: dict = st.get("seen", {})
     already = open_entities(s, kind)
     out = {"kind": kind, "found": len(findings), "new": [], "changed": [], "same": 0, "resolved": [], "baseline": 0}
+    if problems:
+        out["type_problems"] = problems
 
     fresh = [f for f in findings if f.entity not in already]
     if not st.get("init"):
@@ -250,12 +377,13 @@ def short(name: str, n: int = 48) -> str:
 
 
 def day(d, today=None) -> str:
-    """'2026-12-07' or a date -> '7 Dec'; with the year when it isn't this year ('4 Apr 2029')."""
+    """'2026-12-07' or a date -> 'Mon 7 Dec' (with the weekday); with the year when it isn't this year
+    ('Wed 4 Apr 2029')."""
     from datetime import date as _date
     if isinstance(d, str):
         d = datetime.strptime(d[:10], "%Y-%m-%d").date()
     y = (today or _date.today()).year
-    return f"{d.day} {d.strftime('%b')}" + (f" {d.year}" if d.year != y else "")
+    return f"{d.strftime('%a')} {d.day} {d.strftime('%b')}" + (f" {d.year}" if d.year != y else "")
 
 
 def why(base: str, unconfirmed: bool) -> str:

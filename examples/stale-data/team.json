@@ -7,7 +7,7 @@
    "approves": {"tech.*": {}}}
  ],
  "kinds": {
-  "tech.*": {"agent": "tech", "owner": "Tara", "area": "data loads and jobs"}
+  "tech.*": {"agent": "tech", "owner": "Tara", "area": "data loads and jobs", "type": "Data load"}
  },
  "escalate_to": "Sam"
 }

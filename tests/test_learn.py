@@ -33,6 +33,8 @@ def filled_cfg(**extra):
     c.pop("classifier", None)  # tests never call a real model
     c.setdefault("ask_lines", False)  # line questions are tested on their own
     c.setdefault("ask_watch", False)
+    c["min_gap_minutes"] = 0                 # spacing is tested on its own (tests/test_spacing.py)
+    c.setdefault("shadow_batch_note", False)
     c.update(extra)
     with open(os.path.join(d, "proactive-harness.json"), "w") as f:
         json.dump(c, f)
@@ -386,14 +388,14 @@ class Wording(unittest.TestCase):
 
     def test_lynx_real_numbers_no_stock_risk(self):
         f = self.ship([{"name": "MOUSE L", "total": 2545, "drr_7d": 3.0, "incoming": None}])
-        self.assertEqual(f.what, "Mouse L (2,000 units) is 2 days late; no stock risk yet, we have stock until 4 Apr 2029.")
+        self.assertEqual(f.what, "Mouse L (2,000 units) is 2 days late; no stock risk yet, we have stock until Wed 4 Apr 2029.")
         self.assertEqual(f.do, "Get a new ETA from the forwarder this week")
 
     def test_slip_is_stockout_minus_today_minus_buffer(self):
         from watchers.supply import slip_days
         self.assertEqual(slip_days(20, 7), 13)
         f = self.ship([{"name": "MOUSE L", "total": 60, "drr_7d": 3.0, "incoming": None}])
-        self.assertEqual(f.what, "Mouse L (2,000 units) is 2 days late; we run out 28 Dec, so it can slip 13 more days.")
+        self.assertEqual(f.what, "Mouse L (2,000 units) is 2 days late; we run out Mon 28 Dec, so it can slip 13 more days.")
         self.assertEqual(f.do, "Chase the forwarder today; we're out before any realistic new ETA")
 
     def test_lost_sales_upper_bound_only_when_cover_under_lead(self):
@@ -403,7 +405,7 @@ class Wording(unittest.TestCase):
         dt = {"order_model": {"target_doh": 90, "lead_time_days": 90}, "order_now": {"doh_days": 90}}
         f = order_now(self.cfg, [row], dt, {"SKU-WEBCAM": {"price": 5299}}, self.today)[0]
         self.assertIn("a PO takes 90 days, so up to ~₹73.8L if we're out until the PO lands", f.why)
-        self.assertEqual(f.what, "We should order 1,396 of Webcam W4 now; it runs out around 10 Dec.")
+        self.assertEqual(f.what, "We should order 1,396 of Webcam W4 now; it runs out around Thu 10 Dec.")
         C.render(owner_id="1", what=f.what, why=f.why, do=f.do, ref="S101")
         row2 = dict(row, incoming_sea=1400)  # stock plus incoming covers the lead time: the agent holds, no lost-sales line
         g = order_now(self.cfg, [row2], dt, {"SKU-WEBCAM": {"price": 5299}}, self.today)[0]

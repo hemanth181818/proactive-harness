@@ -73,16 +73,16 @@ def stale_data(ctx):
         if late is None:
             continue
         if last_local is None:
-            what = f"The {name} has no load on record, checked at {now:%H:%M}."
+            what = f"Data load: the {name} has no load on record, checked at {now:%H:%M}."
         else:
-            what = f"The {name} last loaded {_age(now, last_local)} ago, on {day(last_local.date(), now.date())}."
+            what = f"Data load: the {name} last loaded {_age(now, last_local)} ago, on {day(last_local.date(), now.date())}."
         if late["slot"] is not None:
             which = "today's" if late["slot"].date() == now.date() else "yesterday's"
             why = f"It lands each day after {src['lands_after']}; {which} load was due by {late['due_by']:%H:%M}."
-            line = f"{name}: {which} load, due by {late['due_by']:%H:%M}, is missing. Check its job."
+            line = f"Data load for the {name}: {which} load, due by {late['due_by']:%H:%M}, is missing. Check its job."
         else:
             why = f"It should load at least every {float(src['every_hours']):g} hours."
-            line = f"{name}: no load in {float(src['every_hours']):g}+ hours. Check its job."
+            line = f"Data load for the {name}: none in {float(src['every_hours']):g}+ hours. Check its job."
         out.append(Finding(
             kind=KIND, entity=f"stale:{name}",
             severity="red" if late["red"] else "amber",
@@ -91,9 +91,9 @@ def stale_data(ctx):
             summary=what, what=what, why=why,
             do="Check the job that loads it and rerun it",
             line=line,
-            remind=f"The {name} is still not updated. Rerun its job?",
-            esc=f"The {name} has stopped updating.",
-            closed=f"Closed: the {name} is updating again.",
+            remind=f"Data load: the {name} is still not updated. Rerun its job?",
+            esc=f"Data load: the {name} has stopped updating.",
+            closed=f"Closed: data load for the {name} is working again.",
             extra={"tech": True},
             action={"type": "tech.load.rerun", "label": f"the {name} load", "params": {"id": name}},
         ))

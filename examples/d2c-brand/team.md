@@ -26,9 +26,10 @@ at the next working-day start (or 5 working hours after reminder 1 if that was t
 working hours after that. Still unanswered and still open, the person's manager is looped in ("Owen, Asha hasn't
 picked this up after 3 reminders: ... Can you take it or nudge Asha?") and the person hears "I've looped in Owen."
 Then one line a day in both daily summaries until it closes. Urgent items: reminders every 2 hours on the clock, the
-manager after 1 reminder. Owen has no manager, so his unanswered items stay in his own daily summary. A person's
-optional "short" names their area to their manager in the intro ("If Asha (ordering) ... hasn't picked something up,
-I'll loop you in.").
+manager after 1 reminder. Owen has no manager, so his unanswered items stay in his own daily summary. A manager's
+line ("If Asha, Cole, Leo, Pia, Ravi or Tara haven't picked something up after a few reminders, I'll let you know.")
+goes in one intro only, from the agent covering most of their people's areas. Each kinds row's "type" opens every
+line about it ("Product Tripod Y ...", "Marketplace A PO: ...").
 
 ```json team
 {
@@ -40,7 +41,6 @@ I'll loop you in.").
     {"name": "Ravi", "discord_id": "100000000000000003", "tz": "+05:30", "working_hours": "10:00-20:00", "working_days": "mon-sat", "quiet_hours": "22:00-09:00", "daily_cap": 4, "manager": "Owen",
      "approves": {"amazon_ads.*": {}, "supply.transfer": {}, "meta.*": {}, "google_ads.*": {}}},
     {"name": "Asha", "discord_id": "100000000000000004", "tz": "+05:30", "working_hours": "10:00-19:30", "working_days": "mon-sat", "quiet_hours": "21:30-09:00", "daily_cap": 5, "manager": "Owen",
-     "short": {"supply": "ordering"},
      "approves": {"supply.po.draft": {}, "finance.claim.raise": {}}},
     {"name": "Paul", "discord_id": "100000000000000005", "tz": "+05:30", "working_hours": "10:30-20:00", "working_days": "mon-sat", "quiet_hours": "22:00-09:00", "daily_cap": 3, "manager": "Asha",
      "approves": {"finance.claim.raise": {}}},
@@ -49,10 +49,8 @@ I'll loop you in.").
     {"name": "Leo", "discord_id": "100000000000000007", "tz": "+05:30", "working_hours": "11:30-02:00", "working_days": "mon-sat", "quiet_hours": "02:00-10:30", "daily_cap": 3, "manager": "Owen",
      "approves": {"shopify.*": {}}},
     {"name": "Mina", "discord_id": "100000000000000008", "tz": "+05:30", "working_hours": "11:00-19:30", "working_days": "mon-sat", "quiet_hours": "21:30-09:30", "daily_cap": 3, "manager": "Ravi",
-     "short": {"marketing": "D2C ads"},
      "approves": {"meta.*": {}, "google_ads.*": {}}},
     {"name": "Wes", "discord_id": "100000000000000009", "tz": "+05:30", "working_hours": "10:00-19:00", "working_days": "mon-sat", "quiet_hours": "21:00-08:30", "daily_cap": 3, "manager": "Ravi",
-     "short": {"supply": "warehouse dispatch"},
      "approves": {"supply.transfer": {}}},
     {"name": "Hugo", "discord_id": "100000000000000010", "tz": "+05:30", "working_hours": "10:00-19:00", "working_days": "mon-sat", "quiet_hours": "21:00-09:00", "daily_cap": 3, "manager": "Asha",
      "approves": {}},
@@ -63,35 +61,36 @@ I'll loop you in.").
      "approves": {}}
   ],
   "kinds": {
-    "amazon_ads.*": {"agent": "marketing", "owner": "Ravi"},
-    "meta.*": {"agent": "marketing", "owner": "Mina"},
-    "google_ads.*": {"agent": "marketing", "owner": "Mina"},
-    "shop.*": {"agent": "marketing", "owner": "Leo"},
-    "site.*": {"agent": "marketing", "owner": "Leo"},
-    "marketplace-b_ads.*": {"agent": "marketing", "owner": "Cara"},
-    "amazon.*": {"agent": "supply", "owner": "Cara"},
-    "amazon.slot_booked": {"agent": "supply", "owner": "Wes"},
-    "stock.*": {"agent": "supply", "owner": "Ravi"},
-    "supply.*": {"agent": "supply", "owner": "Ravi"},
-    "supply.factory_po": {"agent": "supply", "owner": "Asha"},
-    "supply.order_now": {"agent": "supply", "owner": "Asha"},
-    "supply.drr_below_bau": {"agent": "supply", "owner": "Asha"},
-    "supply.china_inbound": {"agent": "supply", "owner": "Asha"},
-    "supply.reorder": {"agent": "supply", "owner": "Ravi"},
-    "supply.po_shortfall": {"agent": "supply", "owner": "Asha"},
-    "supply.drr_vs_bau": {"agent": "supply", "owner": "Asha", "readers": ["Owen"]},
-    "ops.carryover": {"agent": "supply", "owner": "Owen"},
-    "supply.wh_dispatch": {"agent": "supply", "owner": "Wes"},
-    "quality.*": {"agent": "supply", "owner": "Pia"},
-    "csat.*": {"agent": "supply", "owner": "Pia"},
+    "amazon_ads.*": {"agent": "marketing", "owner": "Ravi", "type": ["Amazon campaign", "Amazon Ads", "Amazon ads"]},
+    "meta.*": {"agent": "marketing", "owner": "Mina", "type": ["Meta ad", "Meta"]},
+    "google_ads.*": {"agent": "marketing", "owner": "Mina", "type": ["Google Ads", "Google"]},
+    "shop.*": {"agent": "marketing", "owner": "Leo", "type": ["Store", "D2C"]},
+    "site.*": {"agent": "marketing", "owner": "Leo", "type": "Website"},
+    "marketplace-b_ads.*": {"agent": "marketing", "owner": "Cara", "type": ["Marketplace B ads", "Marketplace B campaign"]},
+    "amazon.*": {"agent": "supply", "owner": "Cara", "type": ["Product", "Amazon"]},
+    "amazon.slot_booked": {"agent": "supply", "owner": "Wes", "type": "Amazon dock slot"},
+    "stock.*": {"agent": "supply", "owner": "Ravi", "type": "Product"},
+    "supply.*": {"agent": "supply", "owner": "Ravi", "type": "Product"},
+    "supply.factory_po": {"agent": "supply", "owner": "Asha", "type": "Factory PO"},
+    "supply.order_now": {"agent": "supply", "owner": "Asha", "type": "Product", "type_join": "Product"},
+    "supply.drr_below_bau": {"agent": "supply", "owner": "Asha", "type": "Product"},
+    "supply.china_inbound": {"agent": "supply", "owner": "Asha", "type": "Container", "type_join": "Container for"},
+    "supply.reorder": {"agent": "supply", "owner": "Ravi", "type": "Product", "type_join": "Product"},
+    "supply.po_shortfall": {"agent": "supply", "owner": "Asha", "type": "Marketplace A PO"},
+    "supply.drr_vs_bau": {"agent": "supply", "owner": "Asha", "readers": ["Owen"], "type": "Product"},
+    "ops.carryover": {"agent": "supply", "owner": "Owen", "type": ["Still open", "Carried-over item"]},
+    "supply.wh_dispatch": {"agent": "supply", "owner": "Wes", "type": "Marketplace A PO"},
+    "supply.po_appointment": {"agent": "supply", "owner": "Ravi", "type": "Marketplace B PO"},
+    "quality.*": {"agent": "supply", "owner": "Pia", "type": ["Product", "Quality"]},
+    "csat.*": {"agent": "supply", "owner": "Pia", "type": ["Support", "Customer rating"]},
     "amazon_ads.spend_on_oos": {"agent": "marketing", "owner": "Ravi", "angle_of": "stock.out"},
     "meta.spend_on_oos": {"agent": "marketing", "owner": "Mina", "angle_of": "stock.out"},
-    "finance.*": {"agent": "finance", "owner": "Asha"},
-    "finance.receivables_monthend": {"agent": "finance", "owner": "Paul"},
-    "customs.*": {"agent": "finance", "owner": "Hugo"},
-    "dev.*": {"agent": "tech", "owner": "Tara"},
-    "dev.creatorhub_*": {"agent": "tech", "owner": "Ray"},
-    "dev.apify_*": {"agent": "tech", "owner": "Ray"}
+    "finance.*": {"agent": "finance", "owner": "Asha", "type": ["Payment statement", "Invoice", "Finance"]},
+    "finance.receivables_monthend": {"agent": "finance", "owner": "Paul", "type": ["Invoice", "Receivables"]},
+    "customs.*": {"agent": "finance", "owner": "Hugo", "type": "Customs"},
+    "dev.*": {"agent": "tech", "owner": "Tara", "type": ["Data feed", "Data check"]},
+    "dev.creatorhub_*": {"agent": "tech", "owner": "Ray", "type": "Data feed"},
+    "dev.apify_*": {"agent": "tech", "owner": "Ray", "type": "Data feed"}
   },
   "escalate_to": "Owen",
   "unanswered_red_hours": 2

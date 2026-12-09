@@ -63,7 +63,7 @@ def stuck(ctx):
             kind="delivery.stuck", entity=f"parcel:{p['id']}",
             severity="red" if red else "amber", band="lost" if red else "stuck", band_rank=2 if red else 1,
             summary=f"{p['item']}: no update for {idle:.0f} days, last {last['status']} at {last['place']}",
-            what=f"Your {item} parcel has had no tracking update for {idle:.0f} days.",
+            what=f"Parcel: your {item} parcel has had no tracking update for {idle:.0f} days.",
             why=why(f"The last scan, {when(last['at'].astimezone(tz), now)}, says: {short(last['status'], 40)}, "
                     f"{short(last['place'], 30)}; {promised}", guess),
             do=f"Ask {short(p['seller'], 40)} to open a trace with {short(p['carrier'], 30)}",
@@ -73,10 +73,10 @@ def stuck(ctx):
             steps=f"Open your order at {p['seller']} and contact them.\n"
                   f"Give them the tracking number {p['id']} and ask for a trace or a resend.",
             attach={"link": p["link"], "title": p["item"]},
-            line=f"{p['item']}: no tracking update for {idle:.0f} days. Ask the seller for a trace.",
+            line=f"Parcel {p['item']}: no tracking update for {idle:.0f} days. Ask the seller for a trace.",
             deadline=True,
-            remind=f"Your {item} still has no tracking update. Ask {p['seller']} for a trace?",
-            closed=f"Closed: your {item} is moving again.",
+            remind=f"Parcel: your {item} still has no tracking update. Ask {p['seller']} for a trace?",
+            closed=f"Closed: parcel {item} is moving again.",
             tv={"stuck_days": round(idle, 1)},
         ))
     out.sort(key=lambda f: -f.value)
@@ -103,7 +103,7 @@ def late(ctx):
             severity="red" if days_late >= 5 else "amber", band="very_late" if days_late >= 5 else "late",
             band_rank=2 if days_late >= 5 else 1,
             summary=f"{p['item']}: {late_words} late, last {last['status']}",
-            what=f"Your {item} is {late_words} late; it was promised for {day(p['promised'], now.date())}.",
+            what=f"Parcel: your {item} is {late_words} late; it was promised for {day(p['promised'], now.date())}.",
             why=f"The last update, {when(last['at'].astimezone(tz), now)}, says: {short(last['status'], 60)}.",
             do=do,
             metric="days_late", value=days_late, direction="up_bad",
@@ -112,9 +112,9 @@ def late(ctx):
             steps=(f"Open {p['link']}.\nPick a redelivery day, or a pickup point near you." if attempted else
                    f"Open your order at {p['seller']}.\nAsk for a new delivery date, or a refund if it is too late."),
             attach={"link": p["link"], "title": p["item"]},
-            line=f"{p['item']}: {late_words} late. {do}.",
+            line=f"Parcel {p['item']}: {late_words} late. {do}.",
             deadline=True,
-            remind=f"Your {item} is still not here, now {late_words} late. {do}?",
-            closed=f"Closed: your {item} arrived.",
+            remind=f"Parcel: your {item} is still not here, now {late_words} late. {do}?",
+            closed=f"Closed: parcel {item} arrived.",
         ))
     return out

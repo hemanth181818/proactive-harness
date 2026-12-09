@@ -15,7 +15,7 @@ Any-language watcher ("run" instead of "file"): a command that reads one JSON ob
 harness.json:
     "watchers": [
       {"file": "watchers/stock.py"},
-      {"agent": "marketing", "kind": "ads.no_orders", "run": "node watchers/ads.js", "every": "0 * * * *"}
+      {"agent": "marketing", "kind": "ads.no_orders", "run": "node watchers/ads.js", "every": "0 * * * *", "type_prefix": "Ad"}
     ],
     "sources": {
       "shop": {"type": "sqlite", "path": "data/shop.db"},           read-only SQLite
@@ -44,10 +44,13 @@ _REGISTRY: list = []
 
 
 def watcher(kind: str, *, agent: str | None = None, every: str = "0 * * * *", first_n: int = 3, per_run_n: int = 3,
-            ping_n: int = 1):
-    """Declare a watcher. every: a cron expression (5 fields) or "15m" / "2h" / "daily 10:00"."""
+            ping_n: int = 1, type_prefix=None):
+    """Declare a watcher. every: a cron expression (5 fields) or "15m" / "2h" / "daily 10:00". type_prefix: what
+    its things are ("Ad", or a list of allowed openings); every line a person reads opens with it (the team file's
+    kinds row "type" wins)."""
     def deco(fn):
-        fn._watcher = {"kind": kind, "agent": agent, "every": every, "first_n": first_n, "per_run_n": per_run_n, "ping_n": ping_n}
+        fn._watcher = {"kind": kind, "agent": agent, "every": every, "first_n": first_n, "per_run_n": per_run_n, "ping_n": ping_n,
+                       "type_prefix": type_prefix}
         _REGISTRY.append(fn)
         return fn
     return deco
@@ -137,10 +140,13 @@ def specs(cfg) -> list[dict]:
                 m["agent"] = w.get("agent") or m["agent"]
                 if w.get("every"):
                     m["every"] = w["every"]
+                if w.get("type_prefix"):
+                    m["type_prefix"] = w["type_prefix"]
                 out.append(dict(m, id=f"{w['file']}:{fn.__name__}", fn=fn, label=w.get("label") or m.get("label")))
         elif w.get("run"):
             out.append({"id": w.get("id") or w["run"], "label": w.get("label"), "agent": w["agent"], "kind": w["kind"], "every": w.get("every", "0 * * * *"),
-                        "run": w["run"], "first_n": w.get("first_n", 3), "per_run_n": w.get("per_run_n", 3), "ping_n": w.get("ping_n", 1)})
+                        "run": w["run"], "first_n": w.get("first_n", 3), "per_run_n": w.get("per_run_n", 3), "ping_n": w.get("ping_n", 1),
+                        "type_prefix": w.get("type_prefix")})
     return out
 
 
@@ -192,7 +198,7 @@ def run_spec(cfg, spec: dict, now: datetime, state_dir: str, dry: bool = False) 
     except Exception as e:  # a broken watcher never takes the service down
         return skip(kind, f"{type(e).__name__}: {str(e)[:200]}")
     return emit(cfg, agent, kind, findings, first_n=spec.get("first_n", 3), per_run_n=spec.get("per_run_n", 3),
-                ping_n=spec.get("ping_n", 1), state_dir=state_dir, now=now, dry=dry)
+                ping_n=spec.get("ping_n", 1), state_dir=state_dir, now=now, dry=dry, type_prefix=spec.get("type_prefix"))
 
 
 def run_watchers(cfg, *, agent: str | None = None, now: datetime | None = None, due_only: bool = False,

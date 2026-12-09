@@ -131,7 +131,7 @@ class CatchUp(unittest.TestCase):
         self.assertFalse(missed("0 * * * *", None, back))
 
     def test_reminders_that_came_due_while_down_go_as_one_message(self):
-        d, cfg = install()
+        d, cfg = install(min_gap_minutes=0)  # the per-tick pace on its own; spacing is in test_spacing.py
         s = cfg.store
         t0 = datetime(2026, 12, 9, 9, 0, tzinfo=UTC)
         refs = []

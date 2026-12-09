@@ -13,13 +13,13 @@ python3 -m proactive_harness.cli --config examples/personal-calendar/harness.jso
 The sample calendar finds three things, for example:
 
 ```
-Your 3 pm call with Asha clashes with your dentist appointment at 3:15 pm today.
+Calendar: your 3 pm call with Asha clashes with your dentist appointment at 3:15 pm today.
 Why: Both are on Thu 10 Dec; the dentist appointment was added yesterday.
 Do: Move the dentist appointment to 5 pm.
 ```
 
 ```
-Your 10 am weekly sync with Mina starts in 90 minutes and has no video link.
+Calendar: your 10 am weekly sync with Mina starts in 90 minutes and has no video link.
 Why: The invite says Video call, with no link in it; Mina sent the invite.
 Do: Ask Mina to add the video link.
 ```

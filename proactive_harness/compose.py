@@ -195,13 +195,16 @@ def check_list(text: str, *, max_items: int = 9) -> None:
         raise ComposeError(problems)
 
 
-def digest(owner_id: str, items: list[tuple[str, str]], *, max_items: int = 5, extra: list[str] | None = None) -> str:
+def digest(owner_id: str, items: list[tuple[str, str]], *, max_items: int = 5, extra: list[str] | None = None,
+           day_label: str | None = None) -> str:
     """One digest per person a day: a tag line and up to 5 numbered pointers, each ending in the agent's call. No
     footer. The refs are not shown:
     the caller stores the line map (1 -> ref) so "later 2" or "why 3" resolve. extra: up to 3 "what I learned"
-    lines (Mondays), each starting "Learned:"."""
+    lines (Mondays), each starting "Learned:". day_label ("Wed 10 Dec") opens the message, so it is anchored in
+    time: "Wed 10 Dec, 3 small things:"; without it, "Today"."""
     items = items[:max_items]
-    head = f"Today, {len(items)} small {'thing' if len(items) == 1 else 'things'}:" if items else "What I learned this week:"
+    when = day_label or "Today"
+    head = f"{when}, {len(items)} small {'thing' if len(items) == 1 else 'things'}:" if items else f"{when}: what I learned this week:"
     lines = [f"<@{owner_id}> {head}"]
     for i, (text, _ref) in enumerate(items, 1):
         lines.append(f"{i}. {_clean(text)}")

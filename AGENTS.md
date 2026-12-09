@@ -83,7 +83,7 @@ To connect an agent: `proactive-harness connect hermes --profile <name>`, or fol
 Let it run in shadow mode for a day or two. The human sees every message, labelled with who it was for. When they say go:
 - stop `serve`, then run `proactive-harness --config ./ops/harness.json go-live`: it fixes `watch_from` so dated items (requests, approvals, due dates, ETAs) are only alerted from the last 72 hours (`lookback_hours`) or the date they gave you (`watch_from`), and drops older open ones;
 - remove `"shadow_to"` from `./ops/harness.json` (docs/going-live.md);
-- each person then gets a short intro. A manager's intro adds one line: "If Mina (ads) hasn't picked something up, I'll loop you in." For one person, `shadow_to` was already their own id, so only the test label goes away.
+- each person then gets a short intro (a written `intro` in the team file is sent verbatim, from that agent only). A manager's line goes in one intro only: "If Leo or Mina haven't picked something up after a few reminders, I'll let you know." For one person, `shadow_to` was already their own id, so only the test label goes away.
 
 There is no calibration step: never send people a list of thresholds. The defaults apply, and the harness asks each person about a line one plain question at a time, after a related ping. If the agent already knows someone's thresholds from its own notes, seed them first with `learn.seed_from_memory`: lines the person stated are never asked; lines the agent inferred are checked once. Intros are plain and short: hello, who it is, what it watches for them, for a manager who they'll be looped in about, a sign-off.
 

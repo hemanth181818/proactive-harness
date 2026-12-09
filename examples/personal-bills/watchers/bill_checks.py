@@ -80,8 +80,8 @@ def bills_due(ctx):
         amount = cash(last["amount"], cur)
         same = len({abs(c["amount"]) for c in charges}) == 1
         in_days = "today" if left == 0 else "tomorrow" if left == 1 else f"in {left} days"
-        what = (f"Your {name} subscription of {amount} renews {in_days}, on {day(due, today)}." if sub else
-                f"Your {name} bill of {'' if same else 'about '}{amount} is due {in_days}, on {day(due, today)}.")
+        what = (f"Bill: your {name} subscription of {amount} renews {in_days}, on {day(due, today)}." if sub else
+                f"Bill: your {name} bill of {'' if same else 'about '}{amount} is due {in_days}, on {day(due, today)}.")
         do = (f"Cancel {name} before {day(due, today)} if you no longer use it" if sub else
               f"Keep {amount} free in your account until {day(due, today)}")
         out.append(Finding(
@@ -98,10 +98,10 @@ def bills_due(ctx):
             steps=(f"Open your {name} account settings.\nCancel the plan before {day(due, today)}.\n"
                    f"Keep the cancel confirmation email." if sub else
                    f"Check your balance covers {amount}.\nMove money in before {day(due, today)} if it does not."),
-            line=f"{name}: {amount} {'renews' if sub else 'due'} {day(due, today)}.",
+            line=f"Bill {name}: {amount} {'renews' if sub else 'due'} {day(due, today)}.",
             deadline=True,
-            remind=f"{name} takes {amount} {in_days}. {do}?",
-            closed=f"Closed: {name} for {day(due, today)} is settled.",
+            remind=f"Bill {name} takes {amount} {in_days}. {do}?",
+            closed=f"Closed: bill {name} for {day(due, today)} is settled.",
         ))
     out.sort(key=lambda f: f.value)
     return out
@@ -131,7 +131,7 @@ def unusual_charge(ctx):
                 kind="bills.unusual", entity=f"charge:{merchant}:{c['date']}",
                 severity="red" if red else "amber", band="far_over" if red else "over", band_rank=2 if red else 1,
                 summary=f"{merchant}: {cash(amount, cur)} on {day(c['date'], today)}, usual {cash(usual, cur)}",
-                what=f"{name} charged {cash(amount, cur)} on {day(c['date'], today)}, "
+                what=f"Card charge: {name} charged {cash(amount, cur)} on {day(c['date'], today)}, "
                      f"{ratio:.1f} times your usual {cash(usual, cur)}.",
                 why=why(f"The {len(before)} charges before it were {cash(min(before), cur)} to {cash(max(before), cur)}",
                         guess),
@@ -141,9 +141,9 @@ def unusual_charge(ctx):
                 steps=f"Open the {name} statement for {day(c['date'], today)}.\n"
                       f"If the amount is wrong, call {name} and ask for a correction.\n"
                       f"If you do not know the charge, call your bank about it.",
-                line=f"{name} charged {cash(amount, cur)}, {ratio:.1f} times your usual. Check it.",
-                remind=f"The {cash(amount, cur)} {name} charge is still unchecked. Check it?",
-                closed=f"Closed: the {name} charge is sorted.",
+                line=f"Card charge: {name} took {cash(amount, cur)}, {ratio:.1f} times your usual. Check it.",
+                remind=f"Card charge of {cash(amount, cur)} from {name} is still unchecked. Check it?",
+                closed=f"Closed: card charge from {name} is sorted.",
                 tv={"unusual_x": round(ratio, 2)},
             ))
     return out
