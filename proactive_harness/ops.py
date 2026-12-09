@@ -1222,10 +1222,14 @@ def ladder_tick(cfg: Config, agent: str, now: datetime) -> int:
                 continue
             gap = timedelta(hours=float(cfg.raw.get("remind_after_hours", 5)))
             prev = from_iso(p["prev_touch_at"]) if p["prev_touch_at"] else None
-            due = next_touch(h, posted, prev, last if reminded else None, gap)
+            if cfg.solo:  # one person: one reminder, then the nudge, each `gap` working hours apart
+                due = h.out_of_quiet(h.add_working(last if reminded else posted, gap))
+            else:
+                due = next_touch(h, posted, prev, last if reminded else None, gap)
             if now < due or (reminded and now - last < timedelta(hours=1)):
                 continue
-            if reminded >= int(team.row_for(ev["kind"]).get("escalate_after_reminders", after_n)):
+            need = 1 if cfg.solo else int(team.row_for(ev["kind"]).get("escalate_after_reminders", after_n))
+            if reminded >= need:  # solo: one reminder, then the nudge (no 3-reminder ladder for one person)
                 n += _escalate(cfg, agent, ev, p, owner, now)
             elif s.pings_today(owner["name"], now) >= int(owner.get("daily_cap", 3)):
                 s.db.execute("UPDATE pings SET prev_touch_at=COALESCE(reminded_at, posted_at), reminded=reminded+1, reminded_at=?, in_digest=1 WHERE ref=?", (iso(now), ev["ref"]))

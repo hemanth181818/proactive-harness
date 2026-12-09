@@ -28,11 +28,12 @@ watcher -> finding -> owner -> 3 lines -> reply -> action -> follow-up -> outcom
 
 In a one-person install there is no manager and no escalation. An unanswered item follows the same timing as a team's, with one nudge to you in place of the manager step:
 
-1. reminder 1: 5 working hours after the message (`remind_after_hours`);
-2. reminders 2 and 3, at most two touches a working day: after a touch made the same day as the one before it, the next waits for the next working-day start; otherwise it comes 5 working hours later (or at the next working-day start, if that would run past the end of the day);
-3. a nudge where a team would loop in a manager ("Still waiting on this: ... Shall I keep it in your daily summary?"), on the same timing;
-4. one line a day in your daily summary;
-5. it closes 3 days after the message without an answer.
+1. one reminder, 5 working hours after the message (`remind_after_hours`);
+2. a nudge where a team would loop in a manager ("Still waiting on this: ... Shall I keep it in your daily summary?"), 5 working hours after the reminder;
+3. one line a day in your daily summary;
+4. it closes 3 days after the message without an answer.
+
+A team gets three reminders before the manager (see below); one person doesn't need that many.
 
 Urgent items run on the clock instead: a reminder every 2 hours (`unanswered_red_hours`) and the nudge after 1 unanswered reminder. Every item gets this sequence in solo mode, with or without a deadline.
 
