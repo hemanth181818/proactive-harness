@@ -57,7 +57,7 @@ A mail API. If your provider has an API with a read-only scope (for Gmail, `gmai
 
 ## Just you
 
-`harness.json` has `"solo": true` and `team.json` has one person, Sam, with no backup and no `escalate_to`. An unanswered item gets a reminder (the next working morning, or after 2 hours when urgent), a nudge (the next day, or after 4 hours when urgent), one line a day in the daily summary, and closes after 3 days without an answer. A reply from Sam in that thread closes the item, with one closing line if Sam had not answered the message. Sam's working days here are Monday to Friday, so a weekend email waits for Monday unless it is urgent.
+`harness.json` has `"solo": true` and `team.json` has one person, Sam, with no backup and no `escalate_to`. An unanswered item gets a reminder (5 working hours after the message (`remind_after_hours`), or after 2 hours when urgent), a nudge (5 working hours after the reminder, or after 4 hours when urgent), one line a day in the daily summary, and closes after 3 days without an answer. A reply from Sam in that thread closes the item, with one closing line if Sam had not answered the message. Sam's working days here are Monday to Friday, so a weekend email waits for Monday unless it is urgent.
 
 ## A yes hands over steps
 

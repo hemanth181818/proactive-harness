@@ -15,7 +15,7 @@ proactive-harness init ./me --solo --yes --chat telegram \
 `--solo` writes a one-person install, and `harness.json` gets `"solo": true`. Solo is also the default when `init` is given only one person and no `--team`. In solo mode:
 
 - you own every kind of finding; there is no backup and no escalation;
-- an unanswered item gets a reminder (the next working morning, or after 2 hours when it is urgent), a nudge (the next day, or after 4 hours when urgent), then one line a day in your daily summary, and closes after 3 days without an answer ([how-it-works.md](how-it-works.md));
+- an unanswered item gets a reminder (5 working hours after the message (`remind_after_hours`), or after 2 hours when it is urgent), a nudge (5 working hours after the reminder, or after 4 hours when urgent), then one line a day in your daily summary, and closes after 3 days without an answer ([how-it-works.md](how-it-works.md));
 - the intro and messages say "I'll message you when ...", with no "owner" wording;
 - your own working hours and quiet hours still apply, so nothing pings you at night unless you allow urgent ones (`red_in_quiet_hours`).
 

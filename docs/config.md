@@ -67,7 +67,7 @@ How a token is found, by name, first match wins: the environment variable `PROAC
 
 | Key | Default | Meaning |
 |---|---|---|
-| `solo` | `true` when the team file has one person, else `false` | a one-person install: one person owns every kind, with no backup and no escalation. Unanswered items get a reminder (the next working morning, or after 2 hours when urgent), a nudge (the next day, or after 4 hours when urgent), one line a day in the daily summary, and close after 3 days. Intros and messages say "I'll message you when ...". `init --solo` sets it, and `init` with one person and no `--team` defaults to it. See [how-it-works.md](how-it-works.md). |
+| `solo` | `true` when the team file has one person, else `false` | a one-person install: one person owns every kind, with no backup and no escalation. Unanswered items get a reminder (5 working hours after the message (`remind_after_hours`), or after 2 hours when urgent), a nudge (5 working hours after the reminder, or after 4 hours when urgent), one line a day in the daily summary, and close after 3 days. Intros and messages say "I'll message you when ...". `init --solo` sets it, and `init` with one person and no `--team` defaults to it. See [how-it-works.md](how-it-works.md). |
 | `shadow_to` | | test mode: every message goes only to this chat id, labelled. Remove it (or set it to `null`) to go live. See [shadow-mode.md](shadow-mode.md). |
 | `tech_owners` | `[]` | people who may be asked to fix technical faults. A kind starting `dev.`, a finding with `extra: {"tech": true}`, or a message whose "Do" line names a job, sync, token, API, script and similar goes only to these people. |
 | `dm_fallback_to` | `team.json` `escalate_to` | who gets a message that could not be delivered as a DM (HTTP 400, 403 or 404), with a note saying why |
@@ -307,6 +307,7 @@ PROACTIVE_HARNESS_HTTP_TOKEN=
 | `health_fail_after` | `3` | failures, timeouts or `Stale` results in a row before the tech owner hears about a watcher once |
 | `heartbeat_url` | | a dead-man URL pinged every serve tick (healthchecks.io style) |
 | `heartbeat_url_env` | | the NAME of a secret that holds that URL, if you'd rather not put it in the config |
+| `remind_after_hours` | `5` | working hours from an unanswered ping to its reminder, and from the reminder to the backup (or the solo nudge); past the end of a working day it carries to the next working start, never into quiet hours. Urgent items keep 2h and 4h (`unanswered_red_hours`). |
 | `max_per_person_per_tick` | `2` | at most this many messages to one person per tick; the rest wait their turn, in order (urgent reminders are exempt) |
 
 A watcher entry can also carry `"label"` (how health messages name it, e.g. "Shop stock check") and `"timeout"` in seconds (default 300). See [how-it-works.md](how-it-works.md).

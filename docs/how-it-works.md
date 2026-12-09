@@ -27,8 +27,8 @@ watcher -> finding -> owner -> 3 lines -> reply -> action -> follow-up -> outcom
 
 In a one-person install there is no backup and no escalation. An unanswered item goes:
 
-1. a reminder: the next working morning, or after 2 hours when it is urgent (`unanswered_red_hours`);
-2. a nudge: the next working morning after that, or after 4 hours when it is urgent ("Still waiting on this: ... Shall I keep it in your daily summary?");
+1. a reminder: 5 working hours after the message (`remind_after_hours`), or after 2 hours when it is urgent (`unanswered_red_hours`);
+2. a nudge: 5 working hours after the reminder, or after 4 hours when it is urgent ("Still waiting on this: ... Shall I keep it in your daily summary?");
 3. one line a day in your daily summary;
 4. it closes after 3 days without an answer.
 
@@ -62,13 +62,14 @@ Tue 15:10  -> Asha    <@Asha> Tripod Y runs out in 9 days; the next order lands 
                       Why: selling 46 a day, 414 in stock, no order placed since 2 Nov.
                       Do: Order 1,300 units today.
            (no reply)
-Wed 10:00  -> Asha    Still open: Tripod Y, now 8 days of stock (was 9). Order 1,300 today?
-                      (a reply to the original message, leading with what changed; next working morning)
+Wed 11:10  -> Asha    Still open: Tripod Y, now 8 days of stock (was 9). Order 1,300 today?
+                      (a reply to the original message, leading with what changed; 5 working hours after the
+                      ping: 3h50 on Tue before 19:00, then 1h10 on Wed)
            (no reply)
-Fri 10:00  -> Owen    Asha hasn't picked this up: Tripod Y, 6 days of stock left. Can you take it?
+Wed 16:10  -> Owen    Asha hasn't picked this up: Tripod Y, 8 days of stock left. Can you take it?
            -> Asha    Passed to Owen as well.
-                      (the backup is tagged after 2 more working days, or at once if it turns red)
-Sat ...    summaries  one line a day in each person's summary until someone answers or it clears
+                      (the backup: 5 working hours after the reminder, or at once if it turns red)
+Thu ...    summaries  one line a day in each person's summary until someone answers or it clears
 Mon 11:20  Asha       done
            -> Asha    Noted. I'll check the result tomorrow and in a week.
 Tue        watcher    the order shows up in the incoming list: the item resolves, with one closing line if it was still open
@@ -96,7 +97,7 @@ Urgent (red) items in a team:
 
 - **Collapse.** If a queued item clears before it is sent, for example spend that settles by 06:00, nothing is sent.
 - **Urgent at night runs on the clock.** An urgent item sent at night is reminded on clock hours (2 hours), and in a team passed to the backup on clock hours (4 hours), not working hours. Night-time working hours would otherwise push it to the next afternoon.
-- **The ladder only advances in working time.** For non-urgent items, "the next working morning" and "2 more working days" skip nights, days off and holidays.
+- **The ladder only advances in working time.** For non-urgent items, the 5 working hours (`remind_after_hours`) to the reminder and again to the backup count only working time: they skip nights, days off and holidays, and never land in quiet hours.
 - **Holidays.** List them as `"holidays": ["2026-12-25", ...]` in the team file or `harness.json` for everyone. A person's own `"holidays"` list adds days for that person. A holiday has no working time. Watchers still run.
 - **Writes stay inside their hours.** Every action row has its own hours, for example `07:00-23:30`. An urgent item at 02:00 can ask for approval. Even after a yes, nothing runs until the window opens, and the person gets the steps instead.
 

@@ -36,7 +36,7 @@ Do: Ask shop.example.com to open a trace with Example Post.
 
 ## Just you
 
-`harness.json` has `"solo": true` and `team.json` has one person, Sam, with no backup and no `escalate_to`. An unanswered item gets a reminder (the next working morning, or after 2 hours when urgent), a nudge (the next day, or after 4 hours when urgent), one line a day in the daily summary, and closes after 3 days without an answer. When the parcel arrives or moves again, the item closes, with one closing line if Sam had not answered it.
+`harness.json` has `"solo": true` and `team.json` has one person, Sam, with no backup and no `escalate_to`. An unanswered item gets a reminder (5 working hours after the message (`remind_after_hours`), or after 2 hours when urgent), a nudge (5 working hours after the reminder, or after 4 hours when urgent), one line a day in the daily summary, and closes after 3 days without an answer. When the parcel arrives or moves again, the item closes, with one closing line if Sam had not answered it.
 
 ## A yes hands over steps
 

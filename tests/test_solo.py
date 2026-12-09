@@ -68,7 +68,7 @@ class Solo(unittest.TestCase):
         ref = cfg.store.add_event(cfg.team, seen_by="me", kind="tech.stale_data", entity="x", severity="amber", band="x", summary="s")["ref"]
         self.assertIsNone(not_actionable(cfg, cfg.store.event(ref), "Check the sync job", "", datetime(2026, 12, 9, 10, tzinfo=UTC)))
 
-    def test_reminder_then_next_day_nudge_then_summary_then_close(self):
+    def test_reminder_then_nudge_five_working_hours_apart_then_summary_then_close(self):
         d, cfg = solo_install()
         s, ch = cfg.store, Chat()
         t0 = datetime(2026, 12, 7, 15, 0, tzinfo=UTC)  # Monday 15:00
@@ -76,12 +76,14 @@ class Solo(unittest.TestCase):
                           numbers={"compose": {"deadline": True}}, now=t0)["ref"]
         submit(cfg, ref=ref, decision="ping", what="Your power bill of $84 is due Thursday.", why="It isn't paid yet.", do="Pay it today", now=t0)
         post_tick(cfg, "me", ch, t0)
-        for when in (t0 + timedelta(hours=19), t0 + timedelta(days=1, hours=19), t0 + timedelta(days=2, hours=19)):  # Tue, Wed, Thu 10:00
+        # 5 working hours after Mon 15:00 (day ends 18:00): Tue 11:00; the nudge 5 working hours later: Tue 16:00
+        for when in (t0 + timedelta(hours=19, minutes=59), t0 + timedelta(hours=20), t0 + timedelta(hours=25)):
             due_tick(cfg, "me", when)
             post_tick(cfg, "me", ch, when)
         texts = [t for _, t in ch.sent]
-        self.assertTrue(texts[1].startswith("Still open:"), texts)                    # Tue: the reminder
-        self.assertTrue(texts[2].startswith("Still waiting on this: "), texts)        # Wed: the nudge
+        self.assertEqual(len(texts), 3, texts)                                           # nothing at 10:59
+        self.assertTrue(texts[1].startswith("Still open:"), texts)                    # Tue 11:00: the reminder
+        self.assertTrue(texts[2].startswith("Still waiting on this: "), texts)        # Tue 16:00: the nudge
         self.assertNotIn("hasn't picked this up", " ".join(texts))                    # nobody else is ever asked
         self.assertEqual({u for u, _ in ch.sent}, {"U1"})
         due_tick(cfg, "me", t0 + timedelta(days=3, hours=1))
@@ -102,6 +104,22 @@ class Solo(unittest.TestCase):
         self.assertEqual((p["reminded"], p["escalated"]), (1, 1))
 
 
+class RemindAfter(unittest.TestCase):
+    def test_remind_after_hours_is_configurable(self):
+        d, cfg = solo_install()
+        cfg.raw["remind_after_hours"] = 2
+        s, ch = cfg.store, Chat()
+        t0 = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)  # Tue 10:00
+        ref = s.add_event(cfg.team, seen_by="me", kind="bills.due_soon", entity="b", severity="amber", band="x", summary="b",
+                          numbers={"compose": {"deadline": True}}, now=t0)["ref"]
+        submit(cfg, ref=ref, decision="ping", what="Your phone bill of $30 is due Friday.", why="It isn't paid yet.", do="Pay it today", now=t0)
+        post_tick(cfg, "me", ch, t0)
+        due_tick(cfg, "me", t0 + timedelta(hours=1, minutes=59))
+        self.assertEqual(s.ping(ref)["reminded"], 0)
+        due_tick(cfg, "me", t0 + timedelta(hours=2))
+        self.assertEqual(s.ping(ref)["reminded"], 1)
+
+
 class SoloEveryItem(unittest.TestCase):
     def test_an_item_without_a_deadline_gets_the_same_sequence_and_a_question_stays_a_question(self):
         from proactive_harness import compose as C
@@ -114,7 +132,7 @@ class SoloEveryItem(unittest.TestCase):
         submit(cfg, ref=ref, decision="ping", what="The desk lamp you watch is $38, under your $40 line.", why="It was $52 last week.",
                do="Buy it today?", now=t0)
         post_tick(cfg, "me", ch, t0)
-        for when in (t0 + timedelta(hours=19), t0 + timedelta(days=1, hours=19)):
+        for when in (t0 + timedelta(hours=20), t0 + timedelta(hours=25)):
             due_tick(cfg, "me", when)
             post_tick(cfg, "me", ch, when)
         texts = [t for _, t in ch.sent]

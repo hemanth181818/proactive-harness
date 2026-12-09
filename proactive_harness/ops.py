@@ -994,6 +994,8 @@ def due_tick(cfg: Config, agent: str, now: datetime | None = None) -> int:
         for t in ts:
             s.db.execute("UPDATE events SET status='posted' WHERE ref=? AND status='snoozed'", (t["ref"],))
             s.db.execute("UPDATE timers SET done_at=? WHERE id=?", (iso(now), t["id"]))
+            # the bundle is its reminder: the ladder doesn't send a second one for it now
+            s.db.execute("UPDATE pings SET reminded=1, reminded_at=? WHERE ref=? AND reminded=0", (iso(now), t["ref"]))
             bundled.add(t["id"])
         n += 1
     for t in timers:
@@ -1075,8 +1077,8 @@ def ladder_tick(cfg: Config, agent: str, now: datetime) -> int:
     """Unanswered pings, in the owner's working hours:
 
     * deadline items (numbers.compose.deadline: a stock-out date, ETA, month-end, spend running) never expire while
-      the risk is live: a reminder the next working morning, as a reply to the original and leading with what
-      changed; the backup is tagged after 2 more working days, or at once if the item turns red after posting;
+      the risk is live: a reminder 5 working hours after the ping (config "remind_after_hours"), as a reply to the
+      original and leading with what changed; the backup 5 working hours after that, or at once if it turns red;
       after that one line a day in each person's digest until someone answers or it clears (close_resolved);
     * red-at-posting items keep the 2h reminder and 4h backup timing, leading with what changed;
     * no-deadline items get one line in the next digest, then expire after 3 days as "no_reply" (not learned from
@@ -1109,13 +1111,16 @@ def ladder_tick(cfg: Config, agent: str, now: datetime) -> int:
             elif cfg.solo and p["escalated"] and now >= posted + timedelta(days=3):  # solo: then it closes
                 s.db.execute("UPDATE events SET status='expired' WHERE ref=?", (ev["ref"],))
                 s.react(ev["owner"], ev["kind"], "no_reply", ev["ref"], now=now)
-        elif c.get("deadline") or cfg.solo:  # solo: every item gets reminder, next-day nudge, summary, close
+        elif c.get("deadline") or cfg.solo:  # solo: every item gets reminder, nudge, summary, close
             if not h.working(now):
                 continue
-            first = h.next_work_start(posted)  # the next working morning
-            esc_at = h.next_work_start(h.next_work_start(first + timedelta(minutes=1)) + timedelta(minutes=1))
-            if cfg.solo:
-                esc_at = h.next_work_start(first + timedelta(minutes=1))  # the next-day nudge
+            # the reminder comes `remind_after_hours` working hours after the ping (default 5), the backup the same again
+            # after the reminder; past the end of the day it carries to the next working start, outside quiet time
+            gap = timedelta(hours=float(cfg.raw.get("remind_after_hours", 5)))
+            first = h.out_of_quiet(h.add_working(posted, gap))
+            base = from_iso(p["reminded_at"]) if p["reminded"] and p["reminded_at"] else first
+            esc_at = h.out_of_quiet(h.add_working(base, gap))
+            if cfg.solo:  # the nudge takes the backup's place, on the same timing
                 if p["escalated"] and now >= posted + timedelta(days=3):  # reminder, nudge, summary lines: then it closes
                     s.db.execute("UPDATE events SET status='expired' WHERE ref=?", (ev["ref"],))
                     s.react(ev["owner"], ev["kind"], "no_reply", ev["ref"], now=now)
