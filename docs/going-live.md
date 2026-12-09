@@ -12,9 +12,9 @@ Let `serve` run in shadow mode for a few days of real data ([shadow-mode.md](sha
 
 Fix watchers and thresholds until a day's messages look right. `proactive-harness watch --dry` shows what a run would send without recording it.
 
-## 2. Check the team and the platform
+## 2. Check the people and the platform
 
-- Every `chat_id` in the team file is the real person's id, with the right `tz`, `working_hours`, `quiet_hours`, `daily_cap` and `backup`.
+- Every `chat_id` in the team file is the real person's id, with the right `tz`, `working_hours`, `quiet_hours`, `daily_cap` and, in a team, `backup`. In a one-person install (`"solo": true`) there is one person and no backup.
 - Every person can be messaged by the bot: on Discord they share a server with it and allow DMs; on Telegram they pressed Start; on Slack the app's Messages tab is on; on WhatsApp the template is approved.
 - `tech_owners`, `dm_fallback_to` and `stop_all_by` name the right people.
 - `proactive-harness selftest` passes.
@@ -42,6 +42,8 @@ or restart the service. On the first tick each person gets one intro DM per agen
 Marketing here. I'll DM you about Meta and Google ad spend when something needs you, in 3 lines.
 Just reply in your own words: yes, later, why, or tell me what to change. Reply to the specific message if several are open.
 ```
+
+In a one-person install the intro talks to you directly ("I'll message you when ..."), with no "owner" wording, and `shadow_to` was already your own id, so going live only removes the test label.
 
 Then their calibration DM (when `calibrate` is on), then pings as watchers find things.
 

@@ -1,0 +1,24 @@
+{
+ "inbox.vip_waiting": {
+  "label": "VIP email waiting for your reply",
+  "short": "VIP email",
+  "metrics": "email reply waiting vip",
+  "keys": {
+   "vip_hours": {
+    "default": 4, "source": "proposed", "unit": "",
+    "say": "tell you when a VIP email has waited {v} hours",
+    "pt": "a VIP email unanswered for {v} hours",
+    "aliases": ["hours", "wait"], "syn": ["hours", "wait", "unanswered for", "waiting"],
+    "name": "wait line", "word": "wait", "example": 6, "learn": "min"
+   },
+   "red_hours": {
+    "default": 24, "source": "proposed", "unit": "",
+    "say": "urgent after {v} hours",
+    "pt": "urgent after {v} hours",
+    "aliases": ["urgent", "red"], "syn": ["urgent", "red", "very late"],
+    "name": "urgent line", "word": "urgent", "example": 12
+   }
+  },
+  "items": [{"label": "VIP email waiting for your reply", "keys": ["vip_hours", "red_hours"]}]
+ }
+}

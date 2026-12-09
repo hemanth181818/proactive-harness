@@ -70,7 +70,7 @@ Two "no" answers on a kind within 14 days turn that person's later pings of the 
 
 ## Calibration replies
 
-With `calibrate` on, each owner gets one DM listing their lines:
+With `calibrate` on, each person who owns a kind of finding (in a one-person install, you) gets one DM listing their lines:
 
 ```
 Mina, confirm the lines I'll ping you on. Ones marked (my guess) are mine; the rest are team rules:

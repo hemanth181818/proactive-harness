@@ -1,6 +1,6 @@
 # Configuration reference
 
-An install is a folder with `harness.json` and the files it names. Every relative path in `harness.json` is relative to the folder `harness.json` is in. Keys that start with `_` (such as `_note` or `_read_me`) are comments: `actions.json` and `thresholds.json` ignore them, and `harness.json` never reads them.
+An install is a folder with `harness.json` and the files it names. It serves one person (`"solo": true`) or a team. Every relative path in `harness.json` is relative to the folder `harness.json` is in. Keys that start with `_` (such as `_note` or `_read_me`) are comments: `actions.json` and `thresholds.json` ignore them, and `harness.json` never reads them.
 
 ## harness.json
 
@@ -67,6 +67,7 @@ How a token is found, by name, first match wins: the environment variable `PROAC
 
 | Key | Default | Meaning |
 |---|---|---|
+| `solo` | `true` when the team file has one person, else `false` | a one-person install: one person owns every kind, with no backup and no escalation. Unanswered items get a reminder (the next working morning, or after 2 hours when urgent), a nudge (the next day, or after 4 hours when urgent), one line a day in the daily summary, and close after 3 days. Intros and messages say "I'll message you when ...". `init --solo` sets it, and `init` with one person and no `--team` defaults to it. See [how-it-works.md](how-it-works.md). |
 | `shadow_to` | | test mode: every message goes only to this chat id, labelled. Remove it (or set it to `null`) to go live. See [shadow-mode.md](shadow-mode.md). |
 | `tech_owners` | `[]` | people who may be asked to fix technical faults. A kind starting `dev.`, a finding with `extra: {"tech": true}`, or a message whose "Do" line names a job, sync, token, API, script and similar goes only to these people. |
 | `dm_fallback_to` | `team.json` `escalate_to` | who gets a message that could not be delivered as a DM (HTTP 400, 403 or 404), with a note saying why |
@@ -187,6 +188,16 @@ Maps a finding's kind to its agent and owner. A kind not listed falls to the lon
 
 `escalate_to` is the last backup. `unanswered_red_hours` (default 2) is when an unanswered red ping gets its reminder; it goes to the backup at twice that.
 
+For a one-person install (`"solo": true` in `harness.json`), the file has one person, every kinds row names them as `owner`, and there is no `backup` or `escalate_to`:
+
+```json
+{
+  "people": [{"name": "Sam", "chat_id": "300000001", "tz": "America/New_York", "working_hours": "08:00-20:00",
+              "working_days": "mon-sun", "quiet_hours": "22:00-07:00", "daily_cap": 5, "approves": {"*": {}}}],
+  "kinds": {"calendar.*": {"agent": "assistant", "owner": "Sam", "area": "your calendar"}}
+}
+```
+
 The team file is validated on load: every `chat_id` present, every owner, backup and `escalate_to` a known person, every kinds row with an agent.
 
 ## thresholds.json
@@ -228,7 +239,7 @@ The lines each watcher compares against, per kind. The harness keeps each person
 | Key | Meaning |
 |---|---|
 | `default` | the value until the owner sets one |
-| `source` | `confirmed` (a rule the team already stated) or `proposed` (a guess). A proposed line is marked "(my guess)" in the calibration DM, and `why(..., unconfirmed=True)` ends the Why line with "(line not yet confirmed by you)". |
+| `source` | `confirmed` (a rule you or your team already stated) or `proposed` (a guess). A proposed line is marked "(my guess)" in the calibration DM, and `why(..., unconfirmed=True)` ends the Why line with "(line not yet confirmed by you)". |
 | `unit` | how values are written: `money` or `rupees` (with the currency symbol), `x`, `%`, `days`, `min`, `window`, or empty for a plain number |
 | `pt` | the calibration DM's text for this line, with `{v}` for the value |
 | `say` | used when `pt` is missing |

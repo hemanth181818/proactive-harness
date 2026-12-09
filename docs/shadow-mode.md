@@ -1,6 +1,6 @@
 # Shadow mode
 
-Shadow mode is a full test run with real data and one recipient: you. `init` turns it on by writing your chat id to `shadow_to` in `harness.json`.
+Shadow mode is a full test run with real data and one recipient: you. In a one-person install (`"solo": true`) you are also the only real recipient, so shadow mode only adds the test label and keeps any routing mistake from reaching anyone else. `init` turns it on by writing your chat id to `shadow_to` in `harness.json`.
 
 ```json
 "shadow_to": "100000000000000001"
@@ -26,7 +26,7 @@ Shadow mode is a full test run with real data and one recipient: you. `init` tur
 
 ## Testing replies
 
-Reply in the shadow DM as if you were the owner. The harness reads that DM and acts on your replies the same way it would on the owner's, and prefixes its answers with `[test reply]`.
+Reply in the shadow DM as if you were the person it was for. The harness reads that DM and acts on your replies the same way it would on theirs, and prefixes its answers with `[test reply]`.
 
 - Approvals are checked against you, the shadow user. To test the gateway path, give yourself `approves` in the team file (for example `{"*": {}}`) and add your name to the row's `approvers`.
 - Writes stay behind the same two locks ([gateway.md](gateway.md)).

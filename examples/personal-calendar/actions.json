@@ -1,0 +1,4 @@
+{
+ "_read_me": "No calendar adapter exists, so the findings carry no gateway action and a yes hands Sam the steps. This row only records that moving an event is a person's job: via=steps, and the writes switch stays off.",
+ "calendar.event.move": {"system": "calendar", "mode": "go", "via": "steps", "undo": false, "approvers": ["Sam"]}
+}

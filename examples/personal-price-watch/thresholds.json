@@ -1,0 +1,16 @@
+{
+ "price.below_line": {
+  "label": "Price drops on things you watch",
+  "short": "price drop",
+  "metrics": "price drop deal watching",
+  "keys": {
+   "drop_pct": {
+    "default": 15, "source": "proposed", "unit": "%",
+    "say": "with no price line set, a drop of {v} from the first check",
+    "pt": "a {v} drop when no price line is set",
+    "aliases": ["drop", "percent"], "syn": ["drop", "percent off", "discount", "cheaper by"],
+    "name": "drop line", "word": "drop", "example": 20, "learn": "min"
+   }
+  }
+ }
+}

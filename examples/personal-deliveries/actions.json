@@ -1,0 +1,4 @@
+{
+ "_read_me": "No carrier or shop adapter exists, so the findings carry no gateway action and a yes hands Sam the steps. This row only records that chasing a parcel is a person's job: via=steps, and the writes switch stays off.",
+ "delivery.trace.request": {"system": "delivery", "mode": "go", "via": "steps", "undo": false, "approvers": ["Sam"]}
+}

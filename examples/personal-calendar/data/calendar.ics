@@ -1,0 +1,79 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Example//Sample calendar export//EN
+X-WR-CALNAME:Sam
+BEGIN:VEVENT
+UID:sync-mina-1210@example.com
+SUMMARY:Weekly sync with Mina
+DTSTART;TZID=America/New_York:20261210T100000
+DTEND;TZID=America/New_York:20261210T103000
+LOCATION:Video call
+ORGANIZER;CN=Mina:mailto:mina@example.com
+ATTENDEE;CN=Sam:mailto:sam@example.com
+CREATED:20261120T150000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:call-asha-1210@example.com
+SUMMARY:Call with Asha
+DTSTART;TZID=America/New_York:20261210T150000
+DTEND;TZID=America/New_York:20261210T160000
+LOCATION:https://meet.example.com/asha-sam
+ORGANIZER;CN=Sam:mailto:sam@example.com
+ATTENDEE;CN=Asha:mailto:asha@example.com
+CREATED:20261201T140000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:dentist-1210@example.com
+SUMMARY:Dentist appointment
+DTSTART;TZID=America/New_York:20261210T151500
+DTEND;TZID=America/New_York:20261210T160000
+LOCATION:12 Elm Street
+CREATED:20261209T230000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:run-ravi-1210@example.com
+SUMMARY:Run with Ravi
+DTSTART;TZID=America/New_York:20261210T160000
+DTEND;TZID=America/New_York:20261210T170000
+LOCATION:Riverside park
+ATTENDEE;CN=Ravi:mailto:ravi@example.com
+CREATED:20261205T120000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:birthday-mina-1211@example.com
+SUMMARY:Mina's birthday
+DTSTART;VALUE=DATE:20261211
+DTEND;VALUE=DATE:20261212
+CREATED:20260301T120000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:drinks-ravi-1211@example.com
+SUMMARY:Drinks with Ravi
+DTSTART;TZID=America/New_York:20261211T163000
+DTEND;TZID=America/New_York:20261211T173000
+LOCATION:The corner cafe
+ATTENDEE;CN=Ravi:mailto:ravi@example.com
+CREATED:20261208T170000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:flight-1211@example.com
+SUMMARY:Flight to Lisbon
+CATEGORIES:FLIGHT
+DTSTART;TZID=America/New_York:20261211T184000
+DTEND;TZID=America/New_York:20261212T064000
+LOCATION:City airport\, terminal 2
+DESCRIPTION:Booking ref EXAMPLE1. Seat 14C.
+CREATED:20261015T090000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:planning-1214@example.com
+SUMMARY:Planning with Asha
+DTSTART;TZID=America/New_York:20261214T110000
+DTEND;TZID=America/New_York:20261214T120000
+LOCATION:Video call
+DESCRIPTION:Join at https://meet.example.com/planning
+ORGANIZER;CN=Asha:mailto:asha@example.com
+ATTENDEE;CN=Sam:mailto:sam@example.com
+CREATED:20261202T100000Z
+END:VEVENT
+END:VCALENDAR

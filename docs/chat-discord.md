@@ -5,7 +5,7 @@ The Discord adapter uses the REST API (v10). It sends DMs, shows follow-ups as r
 ## Setup
 
 1. In the Discord Developer Portal, create an application and add a bot. Copy its token.
-2. Invite the bot to a server your team is in. A bot can only DM someone who shares a server with it.
+2. Invite the bot to a server you (or your team) are in. A bot can only DM someone who shares a server with it.
 3. Each person must allow DMs from members of that server (User Settings, Privacy). Otherwise Discord refuses the DM.
 4. If an agent posts in a channel (`delivery: channel`), turn on the Message Content intent so the bot can read replies in threads, and give it permission to send messages and create threads there.
 5. Paste the token into `secrets.env`:

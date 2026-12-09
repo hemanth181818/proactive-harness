@@ -51,11 +51,13 @@ def cmd_init(a) -> int:
     owner = a.owner or _ask("Your name (you get every message while shadow mode is on)", "Owner", tty)
     owner_id = a.owner_id or _ask(f"Your {platform} user id (for shadow mode)", "", tty)
     agents = a.agent or [x.strip() for x in _ask("Agent names, comma separated", "ops", tty).split(",") if x.strip()]
+    solo = not a.team  # solo unless asked for a team
     written = write_install(d, platform=platform, agents=agents, owner=owner, owner_id=owner_id, tz=a.tz,
-                            currency=a.currency, force=a.force)
+                            currency=a.currency, force=a.force, solo=solo)
     cfg = Config(os.path.join(d, CONFIG_FILE))
     print(f"{DISPLAY} install in {os.path.abspath(d)}: wrote {', '.join(written) or 'nothing (files already there)'}; "
-          f"ledger ready, {len(cfg.team.people)} people, {len(cfg.agents)} agents, writes={cfg.store.switch('writes', 'off')}.")
+          f"ledger ready, {'just you' if cfg.solo else str(len(cfg.team.people)) + ' people'}, {len(cfg.agents)} agents, "
+          f"writes={cfg.store.switch('writes', 'off')}.")
     print("Next:\n"
           f"  1. paste your bot token into {os.path.join(d, 'secrets.env')} (by its name; nothing prints it)\n"
           f"  2. {NAME} selftest --send        one test line to your own DM\n"
@@ -140,6 +142,8 @@ def build_parser() -> argparse.ArgumentParser:
     i = sub.add_parser("init"); i.add_argument("dir", nargs="?"); i.add_argument("--chat"); i.add_argument("--agent", action="append")
     i.add_argument("--owner"); i.add_argument("--owner-id"); i.add_argument("--tz", default="UTC"); i.add_argument("--currency", default="$")
     i.add_argument("--yes", action="store_true"); i.add_argument("--force", action="store_true")
+    i.add_argument("--solo", action="store_true", help="just you and your agent (the default)")
+    i.add_argument("--team", action="store_true", help="a team: people, backups and escalation (add people to team.json)")
     st = sub.add_parser("selftest"); st.add_argument("--send", action="store_true")
     sv = sub.add_parser("serve"); sv.add_argument("--once", action="store_true"); sv.add_argument("--http", type=int)
     w = sub.add_parser("watch"); w.add_argument("--agent"); w.add_argument("--dry", action="store_true")

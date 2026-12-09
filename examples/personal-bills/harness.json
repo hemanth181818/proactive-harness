@@ -1,0 +1,28 @@
+{
+ "solo": true,
+ "_solo_note": "One person, no backup and no escalation. An unanswered item with a deadline, or an urgent one, gets a reminder, a nudge, one line a day in the daily summary, then closes after 3 days. Other items get one summary line and expire after 3 days.",
+ "db": "ledger.db",
+ "team": "team.json",
+ "thresholds": "thresholds.json",
+ "actions": "actions.json",
+ "secrets": "secrets.env",
+ "chat": {"platform": "whatsapp", "token_env": "WHATSAPP_ACCESS_TOKEN",
+          "phone_number_id": "100000000000001", "template": "new_item", "template_lang": "en"},
+ "agents": {
+  "assistant": {"ref_prefix": "A", "delivery": "dm", "digest_at": "08:30", "display": "Your assistant"}
+ },
+ "shadow_to": "15555550100",
+ "_shadow_note": "Shadow mode: every message goes only to this number, labelled. Remove it to go live.",
+ "interviews": false,
+ "calibrate": true,
+ "currency": "$",
+ "tz": "America/New_York",
+ "tech_owners": ["Sam"],
+ "stop_all_by": ["Sam"],
+ "watchers": [{"file": "watchers/bill_checks.py", "label": "Bills check"}],
+ "sources": {
+  "bank": {"type": "python", "call": "bank_export:read", "path": "data/bank.csv",
+           "as_of": "2026-12-10T08:00:00-05:00",
+           "_as_of_note": "A fixed 'now' so the sample gives the same answer every day. Remove as_of in a real install."}
+ }
+}

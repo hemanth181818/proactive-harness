@@ -1,8 +1,22 @@
 # AGENTS.md: installing Proactive Harness for a human
 
-You are an AI agent (Claude Code, Codex, Hermes, Cursor or similar) asked to set up Proactive Harness for a person or team. Follow these steps in order. Everything runs from the command line with flags; nothing needs an interactive prompt.
+You are an AI agent (Claude Code, Codex, Hermes, Cursor or similar) asked to set up Proactive Harness for one person or a team. Follow these steps in order. Everything runs from the command line with flags; nothing needs an interactive prompt.
 
 ## 0. Ask the human (one message, all at once)
+
+First ask: **just you, or a team?** Then ask the questions for that branch in one message.
+
+### Just you (solo)
+
+One person with their own assistant. There are no backups and no escalation; everything goes to them.
+
+1. Which chat do they use: WhatsApp, Telegram, Discord or Slack? (For a personal assistant it is usually WhatsApp or Telegram; see docs/agents-personal.md.)
+2. Their own user ID on that chat (on WhatsApp, their number without `+`). Shadow mode sends everything to them first.
+3. Their time zone, currency, working hours and quiet hours.
+4. What should be watched first, e.g. "a clash in my calendar", "a bill due in 3 days", "a parcel that stopped moving", "a price under my line", "an email from Asha I haven't answered". Ask where that data lives (a calendar export, a bank CSV, a mailbox) and how it's accessed. Ask for credential **names**, never values.
+5. Whether an assistant they already run should connect (Instinct-style, Grok, ChatGPT, Claude, Hermes), and whether it already uses the bot token or number the harness would use.
+
+### A team
 
 1. Which chat does the team use: Discord, Slack, Telegram or WhatsApp?
 2. Their own user ID on that chat. Shadow mode sends everything to them first.
@@ -30,6 +44,8 @@ proactive-harness init ./ops --yes --chat <discord|slack|telegram|whatsapp> \
   --tz <Area/City> --currency "<symbol>"
 ```
 
+For just you, add `--solo` and use one agent (for example `--agent assistant`). Solo is also the default when `init` is given only one person and no `--team`, so for a team always pass `--team`. `harness.json` gets `"solo": true` or `false`.
+
 Always pass `--owner-id`. That turns shadow mode on, so nothing reaches anyone else.
 
 ## 3. The one human step: the bot token
@@ -39,11 +55,12 @@ The human must create the chat bot and its token (it needs their login). Point t
 
 They paste the token into `./ops/secrets.env` after the `=` on its line. **Never ask them to paste it in chat, and never print it.**
 
-## 4. Team and first watchers
+## 4. People and first watchers
 
-- Fill `./ops/team.json` from step 0: people, hours, backups, and `kinds`, which maps each kind of finding to one owner. Technical faults go to `tech_owners` only.
-- Write the first watchers from docs/watchers.md. Start from the closest example in `examples/` (`shopify-stock`, `ads-no-orders`, `stale-data`). Data access is read-only.
-- Put each threshold in `./ops/thresholds.json` as "proposed". Owners confirm or change them in their own words after go-live.
+- Solo: `./ops/team.json` has one person with their hours and quiet hours, and `kinds` maps every kind of finding to them. No `backup`, no `escalate_to`.
+- Team: fill `./ops/team.json` from step 0: people, hours, backups, and `kinds`, which maps each kind of finding to one owner. Technical faults go to `tech_owners` only.
+- Write the first watchers from docs/watchers.md. Start from the closest example in `examples/`: `personal-calendar`, `personal-bills`, `personal-deliveries`, `personal-price-watch` or `personal-inbox` for one person; `shopify-stock`, `ads-no-orders` or `stale-data` for a team. Data access is read-only.
+- Put each threshold in `./ops/thresholds.json` as "proposed". The person who owns it confirms or changes it in their own words after go-live.
 
 Check without sending anything:
 ```
@@ -59,13 +76,13 @@ proactive-harness --config ./ops/harness.json serve             # or: service in
 proactive-harness --config ./ops/harness.json status            # last runs, queue, errors
 ```
 
-To connect an agent: `proactive-harness connect hermes --profile <name>`, or follow docs/agents-any.md (MCP or HTTP).
+To connect an agent: `proactive-harness connect hermes --profile <name>`, or follow docs/agents-any.md (MCP or HTTP). For a personal assistant on WhatsApp or Telegram, follow docs/agents-personal.md (bot token, webhook, the silence rule).
 
 ## 6. Shadow review, then go live (only on the human's yes)
 
 Let it run in shadow mode for a day or two. The human sees every message, labelled with who it was for. When they say go:
 - remove `"shadow_to"` from `./ops/harness.json` (docs/going-live.md);
-- each person then gets a short intro and their threshold list to confirm.
+- each person then gets a short intro and their threshold list to confirm. For one person, `shadow_to` was already their own id, so only the test label goes away.
 
 ## 7. Changes (writes), only on the human's yes
 

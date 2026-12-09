@@ -56,7 +56,9 @@ def stale_data(ctx):
 
 
 def write_install(d: str, *, platform: str = "discord", agents: list[str] | None = None, owner: str = "Owner",
-                  owner_id: str = "", tz: str = "UTC", currency: str = "$", force: bool = False) -> list[str]:
+                  owner_id: str = "", tz: str = "UTC", currency: str = "$", force: bool = False, solo: bool = True) -> list[str]:
+    """solo=True (the default): one person and their own agent, no backups or escalation. solo=False: a team
+    install you add people to (team.json), with backups and the escalation ladder."""
     """Write the install folder. Returns the files written. Existing files are kept unless force=True."""
     agents = agents or ["ops"]
     os.makedirs(os.path.join(d, "watchers"), exist_ok=True)
@@ -68,15 +70,15 @@ def write_install(d: str, *, platform: str = "discord", agents: list[str] | None
         "agents": {a: {"ref_prefix": a[:1].upper(), "delivery": "dm", "digest_at": "09:30"} for a in agents},
         "shadow_to": owner_id or None,
         "_shadow_note": "Shadow mode: every message goes only to shadow_to, labelled with who it was for. Remove it to go live.",
-        "interviews": False, "calibrate": True, "currency": currency, "tz": tz, "tech_owners": [owner], "dm_fallback_to": owner,
+        "solo": solo, "interviews": False, "calibrate": True, "currency": currency, "tz": tz, "tech_owners": [owner], "dm_fallback_to": owner,
         "watchers": [{"file": "watchers/stale_data.py", "agent": agents[0]}],
         "sources": {},
     }
     team = {
         "people": [{"name": owner, "chat_id": owner_id or "REPLACE_WITH_YOUR_CHAT_ID", "tz": tz, "working_hours": "10:00-19:00",
-                    "working_days": "mon-fri", "quiet_hours": "21:00-08:00", "daily_cap": 5, "backup": owner,
-                    "approves": {}}],
-        "kinds": {"tech.*": {"agent": agents[0], "owner": owner}},
+                    "working_days": "mon-fri", "quiet_hours": "21:00-08:00", "daily_cap": 5,
+                    **({} if solo else {"backup": owner}), "approves": {}}],
+        "kinds": ({"*": {"agent": agents[0], "owner": owner, "area": "the things I watch for you"}} if solo else {"tech.*": {"agent": agents[0], "owner": owner}}),
         "escalate_to": owner,
     }
     thresholds = {"tech.stale_data": {"label": "Stale data", "metrics": "data freshness", "keys": {

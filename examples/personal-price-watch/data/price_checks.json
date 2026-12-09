@@ -1,0 +1,25 @@
+{
+ "_note": "Sample of price checks on things Sam is watching. line is Sam's own price line; with no line, a drop of drop_pct (thresholds.json) from the first check counts.",
+ "watching": [
+  {"id": "headphones", "item": "noise-cancelling headphones", "store": "audio.example.com",
+   "url": "https://audio.example.com/p/headphones-2", "line": 200,
+   "checks": [
+    {"at": "2026-12-01T09:00:00-05:00", "price": 249.00},
+    {"at": "2026-12-05T09:00:00-05:00", "price": 239.00},
+    {"at": "2026-12-09T09:00:00-05:00", "price": 179.00}
+   ]},
+  {"id": "desk", "item": "standing desk", "store": "furniture.example.com",
+   "url": "https://furniture.example.com/p/standing-desk", "line": 300,
+   "checks": [
+    {"at": "2026-12-01T09:00:00-05:00", "price": 359.00},
+    {"at": "2026-12-09T09:00:00-05:00", "price": 329.00}
+   ]},
+  {"id": "jacket", "item": "rain jacket", "store": "outdoor.example.com",
+   "url": "https://outdoor.example.com/p/rain-jacket",
+   "checks": [
+    {"at": "2026-11-20T09:00:00-05:00", "price": 120.00},
+    {"at": "2026-12-03T09:00:00-05:00", "price": 118.00},
+    {"at": "2026-12-09T21:00:00-05:00", "price": 96.00}
+   ]}
+ ]
+}

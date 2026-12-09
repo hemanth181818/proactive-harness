@@ -75,6 +75,8 @@ class Config:
         self.shadow_to = str(self.raw.get("shadow_to") or "").strip() or None
         # Interviews message real people, so they are off in shadow mode whatever this says.
         self.interviews_on = bool(self.raw.get("interviews", True)) and not self.shadow_to
+        # solo: one person with their own agent; no backups, no escalation, no "owner" wording
+        self.solo = bool(self.raw.get("solo", len(self.team.people) == 1))
 
     def chat(self, agent: str, token: str | None = None, opener=None):
         """The agent's chat client for the configured platform; in shadow mode wrapped so it can only reach the
@@ -140,6 +142,8 @@ def not_actionable(cfg: Config, ev, do: str, line: str, now: datetime) -> str | 
     theirs can't be trusted right now and what to do instead), as a digest line. Returns why it's refused."""
     if ev["kind"].startswith("request."):
         return None
+    if cfg.solo:
+        return None  # one person: everything is theirs to act on
     tech_owners = cfg.raw.get("tech_owners", [])
     if ev["owner"] in tech_owners:
         return None
@@ -315,13 +319,13 @@ def intro_text(cfg: Config, agent: str, person: str) -> str:
     Google ad spend"); a person's own "intro": {"<agent>": "..."} in team.md replaces the first line outright."""
     p = cfg.team.people.get(person, {})
     own = (p.get("intro") or {}).get(agent)
-    name = cfg.agents.get(agent, {}).get("display") or AGENT_NAME.get(agent, agent)
+    name = cfg.agents.get(agent, {}).get("display") or AGENT_NAME.get(agent) or agent[:1].upper() + agent[1:]
     if not own:
         owned, backup, reads = [], [], []
         for kind, row in cfg.team.kinds.items():
             if row.get("agent") != agent:
                 continue
-            area = row.get("area") or kind.split(".")[0].replace("_", " ")
+            area = row.get("area") or ("the things I watch for you" if kind == "*" else kind.split(".")[0].replace("_", " "))
             if row.get("owner") == person:
                 owned.append(area)
             elif row.get("backup") == person:
@@ -329,7 +333,9 @@ def intro_text(cfg: Config, agent: str, person: str) -> str:
             if person in (row.get("readers") or []):
                 reads.append(area)
         parts = []
-        if owned:
+        if owned and cfg.solo:
+            parts.append(f"{name} here. I'll message you when something about {_join_areas(owned)} needs you, in 3 lines.")
+        elif owned:
             parts.append(f"{name} here. I'll DM you about {_join_areas(owned)} when something needs you, in 3 lines.")
         else:
             parts.append(f"{name} here.")
@@ -1043,6 +1049,12 @@ def _remind_text(ev, red: bool = False) -> str:
 def _escalate(cfg: Config, agent: str, ev, ping, owner: dict, now: datetime) -> int:
     """Tag the backup (the kind's own backup, else the person's) in a DM and tell the owner in one line."""
     s, team = cfg.store, cfg.team
+    if cfg.solo:  # nobody to pass it to: one nudge, then a line a day in the summary, then it closes
+        s.db.execute("UPDATE pings SET escalated=1, escalated_at=? WHERE ref=?", (iso(now), ev["ref"]))
+        kind = "remind_red" if ev["severity"] == "red" else "remind"
+        s.queue(agent=agent, ref=ev["ref"], kind=kind, owner=owner["name"], not_before=now, meta={"reply_to": ping["message_id"]},
+                text=_one_line(f"Still waiting on this: {_short_what(ev)}. Shall I keep it in your daily summary?", "Still waiting on this one."))
+        return 1
     b = team.backup_for(ev["kind"], owner)
     s.db.execute("UPDATE pings SET escalated=1, escalated_at=? WHERE ref=?", (iso(now), ev["ref"]))
     if not b or b["name"] == owner["name"]:
@@ -1094,11 +1106,20 @@ def ladder_tick(cfg: Config, agent: str, now: datetime) -> int:
                 n += 1
             elif p["reminded"] and not p["escalated"] and now >= esc_at_red:
                 n += _escalate(cfg, agent, ev, p, owner, now)
-        elif c.get("deadline"):
+            elif cfg.solo and p["escalated"] and now >= posted + timedelta(days=3):  # solo: then it closes
+                s.db.execute("UPDATE events SET status='expired' WHERE ref=?", (ev["ref"],))
+                s.react(ev["owner"], ev["kind"], "no_reply", ev["ref"], now=now)
+        elif c.get("deadline") or cfg.solo:  # solo: every item gets reminder, next-day nudge, summary, close
             if not h.working(now):
                 continue
             first = h.next_work_start(posted)  # the next working morning
             esc_at = h.next_work_start(h.next_work_start(first + timedelta(minutes=1)) + timedelta(minutes=1))
+            if cfg.solo:
+                esc_at = h.next_work_start(first + timedelta(minutes=1))  # the next-day nudge
+                if p["escalated"] and now >= posted + timedelta(days=3):  # reminder, nudge, summary lines: then it closes
+                    s.db.execute("UPDATE events SET status='expired' WHERE ref=?", (ev["ref"],))
+                    s.react(ev["owner"], ev["kind"], "no_reply", ev["ref"], now=now)
+                    continue
             turned_red = ev["severity"] == "red"
             if not p["escalated"] and (now >= esc_at or turned_red):
                 n += _escalate(cfg, agent, ev, p, owner, now)

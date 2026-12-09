@@ -1,0 +1,10 @@
+{
+ "_read_me": "A one-person install: Sam owns every kind of finding. There is no backup and no escalate_to. On WhatsApp the chat_id is the number in international format without +.",
+ "people": [
+  {"name": "Sam", "chat_id": "15555550100", "tz": "America/New_York", "working_hours": "08:00-20:00",
+   "working_days": "mon-sun", "quiet_hours": "22:00-07:00", "daily_cap": 3, "approves": {"*": {}}}
+ ],
+ "kinds": {
+  "bills.*": {"agent": "assistant", "owner": "Sam", "area": "your bills and card charges"}
+ }
+}

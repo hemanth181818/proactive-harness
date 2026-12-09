@@ -1,0 +1,44 @@
+{
+ "calendar.clash": {
+  "label": "Clashes in your calendar",
+  "short": "clash",
+  "metrics": "calendar clash overlap meetings",
+  "keys": {
+   "days_ahead": {
+    "default": 7, "source": "proposed", "unit": "days",
+    "say": "look {v} ahead for clashes",
+    "pt": "clashes in the next {v}",
+    "aliases": ["ahead", "days ahead"], "syn": ["days ahead", "look ahead", "how far ahead"],
+    "name": "look-ahead", "word": "ahead", "example": 14
+   }
+  }
+ },
+ "calendar.flight_buffer": {
+  "label": "Time before a flight",
+  "short": "flight",
+  "metrics": "flight airport travel time",
+  "keys": {
+   "buffer_minutes": {
+    "default": 150, "source": "proposed", "unit": "min",
+    "say": "keep {v} clear before a flight",
+    "pt": "{v} clear before a flight",
+    "aliases": ["buffer", "airport time"], "syn": ["buffer", "airport time", "before a flight", "travel time"],
+    "name": "time before a flight", "word": "buffer", "example": 120
+   }
+  }
+ },
+ "calendar.no_link": {
+  "label": "Meetings with no video link",
+  "short": "missing link",
+  "metrics": "video link meeting invite",
+  "keys": {
+   "soon_minutes": {
+    "default": 120, "source": "proposed", "unit": "min",
+    "say": "check for a link {v} before a meeting",
+    "pt": "a meeting within {v} with no link",
+    "aliases": ["soon", "link check"], "syn": ["how soon", "before a meeting", "link check"],
+    "name": "link check time", "word": "soon", "example": 60
+   }
+  }
+ }
+}

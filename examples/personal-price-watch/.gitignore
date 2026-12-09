@@ -1,0 +1,4 @@
+ledger.db*
+state/
+logs/
+secrets.env

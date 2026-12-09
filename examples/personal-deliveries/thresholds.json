@@ -1,0 +1,22 @@
+{
+ "delivery.stuck": {
+  "label": "Parcels with no tracking update",
+  "short": "stuck parcel",
+  "metrics": "parcel tracking update delivery",
+  "keys": {
+   "stuck_days": {
+    "default": 3, "source": "proposed", "unit": "days",
+    "say": "tell you when a parcel has had no update for {v}",
+    "pt": "no tracking update for {v}",
+    "aliases": ["stuck", "no update"], "syn": ["stuck", "no update", "not moving", "quiet for"],
+    "name": "no-update line", "word": "stuck", "example": 4, "learn": "min"
+   }
+  }
+ },
+ "delivery.late": {
+  "label": "Parcels past their promised date",
+  "short": "late parcel",
+  "metrics": "parcel late promised date delivery",
+  "keys": {}
+ }
+}

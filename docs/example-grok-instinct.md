@@ -1,6 +1,6 @@
 # A third-party chatbot
 
-This page is for a chatbot you run but did not build the harness into: for example an Instinct-style or Grok-style assistant that already talks to your team in Discord, Slack, Telegram or WhatsApp. The bot needs no code changes. People's @mentions and questions keep going to the bot.
+This page is for a chatbot you run but did not build the harness into: for example an Instinct-style or Grok-style assistant that already talks to you or your team in WhatsApp, Telegram, Discord or Slack. For one person and their own assistant, start with [agents-personal.md](agents-personal.md). The bot needs no code changes. People's @mentions and questions keep going to the bot.
 
 You need three things.
 

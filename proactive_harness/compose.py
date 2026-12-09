@@ -79,7 +79,8 @@ def render(*, owner_id: str | None, what: str, why: str | None, do: str | None, 
         lines.append(f"Why: {_clean(why)}")
     if do:
         d = _clean(do).rstrip(".")
-        lines.append(f"Do: {d}. {replies}".rstrip())
+        end = "" if d.endswith("?") else "."  # "Do: Move the dentist to 5 pm?" stays a question
+        lines.append(f"Do: {d}{end} {replies}".rstrip())
     text = "\n".join(lines)
     check(text, ref=ref)
     return text

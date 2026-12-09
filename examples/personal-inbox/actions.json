@@ -1,0 +1,4 @@
+{
+ "_read_me": "The harness never sends email for you, so the findings carry no gateway action and a yes hands Sam the steps. This row only records that replying is a person's job: via=steps, and the writes switch stays off.",
+ "inbox.reply.send": {"system": "inbox", "mode": "go", "via": "steps", "undo": false, "approvers": ["Sam"]}
+}

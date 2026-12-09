@@ -1,6 +1,6 @@
 # Quickstart
 
-Five commands from nothing to a running install. Shadow mode is on the whole time: every message goes to you only.
+Five commands from nothing to a running install, for just you or for your team. Shadow mode is on the whole time: every message goes to you only.
 
 ## 1. Install
 
@@ -28,14 +28,16 @@ It writes `./proactive-harness/`:
 | File | What it is |
 |---|---|
 | `harness.json` | chat platform, agents, shadow mode, paths, watchers, sources |
-| `team.json` | people (chat id, hours, backup, what they approve) and who owns each kind of finding |
+| `team.json` | people (chat id, hours, backup, what they approve) and who owns each kind of finding; one person and no backup with `--solo` |
 | `thresholds.json` | the lines watchers ping on, each "proposed" until its owner confirms it |
 | `actions.json` | what the gateway may change, every row `via: steps` |
 | `secrets.env` | token names with empty values, mode 0600 |
 | `watchers/stale_data.py` | a first watcher, with an empty list of sources to fill in |
 | `ledger.db` | the SQLite ledger |
 
-Non-interactive: `proactive-harness init --yes --chat slack --owner Sam --owner-id U0000000001 --agent ops --tz America/New_York --currency '$'`. Existing files are kept unless you pass `--force`.
+Non-interactive, for a team: `proactive-harness init --team --yes --chat slack --owner Sam --owner-id U0000000001 --agent ops --tz America/New_York --currency '$'`. Existing files are kept unless you pass `--force`.
+
+Just you: use `--solo` instead of `--team` (for example `--solo --chat telegram --owner Sam --owner-id 300000001 --agent assistant`). `harness.json` gets `"solo": true`: you own everything, with no backup and no escalation. Solo is also the default when `init` is given only one person and no `--team`. See [agents-personal.md](agents-personal.md) to plug in your own assistant.
 
 Pass `--owner-id`. Without it, `shadow_to` is written as `null`, the install is not in shadow mode, and `init` says so.
 

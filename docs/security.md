@@ -31,7 +31,7 @@
 
 ## What the ledger holds
 
-`ledger.db` holds every message the harness sent, the people's replies it read, the team's chat ids, events, actions and the audit log. Treat the install folder as private: same machine, same user, backed up like any business data.
+`ledger.db` holds every message the harness sent, the people's replies it read, the chat ids in the team file, events, actions and the audit log. Treat the install folder as private: same machine, same user, backed up like any of your private data.
 
 ## Changes
 

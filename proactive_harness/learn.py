@@ -155,7 +155,10 @@ def _items_full(cfg, agent: str, person: str) -> list[tuple]:
 def calibration_text(cfg, agent: str, person: str) -> str:
     """Pointers, one numbered item per line, no sentences. Guessed (proposed) values say "(my guess)"."""
     first = person.split()[0]
-    lines = [f"{first}, confirm the lines I'll ping you on. Ones marked (my guess) are mine; the rest are team rules:"]
+    if getattr(cfg, "solo", False):
+        lines = ["Here's when I'll message you. Ones marked (my guess) are my guesses; change anything:"]
+    else:
+        lines = [f"{first}, confirm the lines I'll ping you on. Ones marked (my guess) are mine; the rest are team rules:"]
     examples, notes = [], []
     for n, (kind, label, keys, join, note, template) in enumerate(_items_full(cfg, agent, person), 1):
         parts = []

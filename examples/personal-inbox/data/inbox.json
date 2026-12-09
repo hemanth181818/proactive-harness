@@ -1,0 +1,19 @@
+{
+ "_note": "Sample of a mail export: headers only, one row per message, from the inbox and the sent folder. No message bodies are needed.",
+ "messages": [
+  {"id": "<a1@example.com>", "thread": "t-contract", "folder": "inbox", "from": "asha@example.com", "from_name": "Asha",
+   "to": "sam@example.com", "subject": "Contract for Monday", "at": "2026-12-09T16:20:00-05:00"},
+  {"id": "<a2@example.com>", "thread": "t-contract", "folder": "inbox", "from": "asha@example.com", "from_name": "Asha",
+   "to": "sam@example.com", "subject": "Re: Contract for Monday", "at": "2026-12-09T19:05:00-05:00"},
+  {"id": "<m1@example.com>", "thread": "t-dinner", "folder": "inbox", "from": "mina@example.com", "from_name": "Mina",
+   "to": "sam@example.com", "subject": "Dinner Saturday?", "at": "2026-12-09T12:00:00-05:00"},
+  {"id": "<s1@example.com>", "thread": "t-dinner", "folder": "sent", "from": "sam@example.com", "from_name": "Sam",
+   "to": "mina@example.com", "subject": "Re: Dinner Saturday?", "at": "2026-12-09T13:10:00-05:00"},
+  {"id": "<r1@example.com>", "thread": "t-photos", "folder": "inbox", "from": "ravi@example.com", "from_name": "Ravi",
+   "to": "sam@example.com", "subject": "Photos from the trip", "at": "2026-12-10T08:45:00-05:00"},
+  {"id": "<n1@example.com>", "thread": "t-news", "folder": "inbox", "from": "news@example.com", "from_name": "Example News",
+   "to": "sam@example.com", "subject": "This week's reading list", "at": "2026-12-08T07:00:00-05:00"},
+  {"id": "<r2@example.com>", "thread": "t-rent", "folder": "inbox", "from": "ravi@example.com", "from_name": "Ravi",
+   "to": "sam@example.com", "subject": "Rent split for December", "at": "2026-12-07T10:00:00-05:00"}
+ ]
+}

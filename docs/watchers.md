@@ -39,7 +39,7 @@ List the file in `harness.json`:
 - `every`: a 5-field cron expression in the install's `tz`, or `15m`, `2h`, `daily 10:00`. The `harness.json` entry's `every` wins.
 - `first_n`, `per_run_n`, `ping_n`: see "What becomes a message" below.
 
-A full example is in `examples/shopify-stock/`.
+A full example is in `examples/shopify-stock/`. For one person, the `examples/personal-*` folders (calendar, bills, deliveries, price watch, inbox) read an export through a read-only `python` source and call it with `ctx.source(name, path)`.
 
 ### What a watcher gets (`ctx`)
 
@@ -145,6 +145,8 @@ proactive-harness watch --agent marketing --dry
 ```
 
 `--dry` runs every watcher now and prints what would become events, with the three lines. No new events are recorded and the baseline is not saved.
+
+A watcher whose answer depends on the time uses `ctx.now`. To make sample data give the same answer every day, the personal examples put a fixed `as_of` on their source in `harness.json` and use it instead of `ctx.now` when it is set; a real install leaves it out.
 
 ## When the data goes quiet
 

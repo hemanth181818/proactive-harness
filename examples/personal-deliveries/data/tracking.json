@@ -1,0 +1,31 @@
+{
+ "_note": "Sample of tracking events, one parcel per entry, as a tracking page, a carrier export or a shipping email gives them. Times are ISO with an offset.",
+ "parcels": [
+  {"id": "EX100200300", "item": "winter boots", "seller": "shop.example.com", "carrier": "Example Post",
+   "promised": "2026-12-11", "link": "https://track.example.com/EX100200300",
+   "events": [
+    {"at": "2026-12-02T10:15:00-05:00", "status": "Label created", "place": "Riverside"},
+    {"at": "2026-12-03T18:40:00-05:00", "status": "Picked up", "place": "Riverside"},
+    {"at": "2026-12-05T06:05:00-05:00", "status": "Arrived at sorting center", "place": "Lakeside hub"}
+   ]},
+  {"id": "EX400500600", "item": "desk lamp", "seller": "lamps.example.com", "carrier": "Example Freight",
+   "promised": "2026-12-08", "link": "https://track.example.com/EX400500600",
+   "events": [
+    {"at": "2026-12-04T09:00:00-05:00", "status": "Label created", "place": "Hilltown"},
+    {"at": "2026-12-05T20:30:00-05:00", "status": "In transit", "place": "Hilltown"},
+    {"at": "2026-12-09T18:10:00-05:00", "status": "Delivery attempted, no access to building", "place": "Your area"}
+   ]},
+  {"id": "EX700800900", "item": "book for Asha", "seller": "books.example.com", "carrier": "Example Post",
+   "promised": "2026-12-09", "link": "https://track.example.com/EX700800900",
+   "events": [
+    {"at": "2026-12-06T11:00:00-05:00", "status": "Picked up", "place": "Northbridge"},
+    {"at": "2026-12-08T14:22:00-05:00", "status": "Delivered", "place": "Front door"}
+   ]},
+  {"id": "EX111222333", "item": "phone case", "seller": "shop.example.com", "carrier": "Example Post",
+   "promised": "2026-12-14", "link": "https://track.example.com/EX111222333",
+   "events": [
+    {"at": "2026-12-08T08:00:00-05:00", "status": "Picked up", "place": "Riverside"},
+    {"at": "2026-12-09T22:45:00-05:00", "status": "In transit", "place": "Lakeside hub"}
+   ]}
+ ]
+}

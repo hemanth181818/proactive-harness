@@ -1,0 +1,38 @@
+{
+ "bills.due": {
+  "label": "Bills and subscriptions coming up",
+  "short": "bill",
+  "metrics": "bills subscriptions due renewals",
+  "keys": {
+   "due_days": {
+    "default": 5, "source": "proposed", "unit": "days",
+    "say": "tell you {v} before a monthly bill or subscription",
+    "pt": "{v} before a bill or renewal",
+    "aliases": ["due", "notice"], "syn": ["days before", "notice", "warning", "heads up"],
+    "name": "notice before a bill", "word": "notice", "example": 3
+   }
+  }
+ },
+ "bills.unusual": {
+  "label": "Unusual charges",
+  "short": "unusual charge",
+  "metrics": "charges amount unusual card",
+  "keys": {
+   "unusual_x": {
+    "default": 1.5, "source": "proposed", "unit": "x",
+    "say": "flag a charge {v} the usual for that merchant",
+    "pt": "a charge {v} the usual",
+    "aliases": ["times", "unusual"], "syn": ["times the usual", "unusual", "how much more"],
+    "name": "unusual line", "word": "times", "example": 2, "learn": "min"
+   },
+   "min_extra": {
+    "default": 10, "source": "proposed", "unit": "money",
+    "say": "and at least {v} more",
+    "pt": "at least {v} more",
+    "aliases": ["extra", "minimum"], "syn": ["at least", "minimum extra", "small charges"],
+    "name": "smallest extra amount", "word": "extra", "example": 20
+   }
+  },
+  "items": [{"label": "Unusual charges", "keys": ["unusual_x", "min_extra"]}]
+ }
+}

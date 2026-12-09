@@ -1,0 +1,5 @@
+{
+ "_read_me": "No bank adapter exists and the harness never moves money, so the findings carry no gateway action and a yes hands Sam the steps. These rows only record that cancelling or disputing is a person's job: via=steps, and the writes switch stays off.",
+ "bills.subscription.cancel": {"system": "bills", "mode": "go", "via": "steps", "undo": false, "approvers": ["Sam"]},
+ "bills.charge.dispute": {"system": "bills", "mode": "go", "via": "steps", "undo": false, "approvers": ["Sam"]}
+}
