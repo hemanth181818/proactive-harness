@@ -107,7 +107,7 @@ def check(store, team, table: dict, *, ref: str, action: dict, approver_chat: st
         if float(p.get("roas", 0)) <= float(row["scale_min_roas"]):
             raise GatewayError(f"scaling needs ROAS above {row['scale_min_roas']}x (it's {p.get('roas', 0)}x)")
     hours = row.get("hours")
-    if hours and not action.get("stops_a_loss"):
+    if hours:  # writes stay inside their hours; an urgent item at night can ask, but nothing runs until the window opens
         a, b = hours.split("-")
         lt = Hours({"tz": row.get("tz", C.TZ)}).local(now).time()
         if not in_window(lt, parse_hhmm(a), parse_hhmm(b)):

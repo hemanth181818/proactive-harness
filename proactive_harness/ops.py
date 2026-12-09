@@ -61,6 +61,8 @@ class Config:
         team_path = self._p(self.raw.get("team") or self.raw.get("team_md") or "team.json")
         with open(team_path, encoding="utf-8") as f:
             self.team: Team = load_team(f.read())
+        from . import timeutil as _T  # holidays: the config's and the team file's, for everyone
+        _T.HOLIDAYS = {str(d) for d in (self.raw.get("holidays") or [])} | {str(d) for d in (self.team.data.get("holidays") or [])}
         ap = self._p(self.raw.get("actions", "actions.json"))
         self.actions = {}
         if os.path.exists(ap):
@@ -236,7 +238,8 @@ def submit(cfg: Config, *, ref: str, decision: str, what: str = "", why: str = "
     not_before = now
     through = ev["severity"] == "red" and (person.get("red_in_quiet_hours", False) or json.loads(ev["numbers"] or "{}").get("through_quiet"))
     if hours.quiet(now) and not is_request and not through:
-        not_before = hours.out_of_quiet(now)
+        # watching never stops; messaging waits: a non-urgent finding made at night goes at the owner's working start
+        not_before = hours.next_work_start(now) if not hours.working(now) else hours.out_of_quiet(now)
     s.queue(agent=ev["agent"], ref=ref, kind="thread" if already else "ping", owner=ev["owner"], text=text, not_before=not_before,
             meta={"attach": attach} if attach else None)
     s.db.execute("UPDATE events SET status='queued', action=? WHERE ref=?", (stored, ref))
@@ -378,7 +381,18 @@ def post_tick(cfg: Config, agent: str, chat, now: datetime | None = None) -> lis
     dm_agent = (a_cfg.get("delivery") or ("channel" if a_cfg.get("ping_channel_id") else "dm")) == "dm"
     channel = a_cfg.get("ping_channel_id")
     sent = []
+    sent_to: dict[str, int] = {}
+    pace = int(cfg.raw.get("max_per_person_per_tick", 2))
     for row in s.due_outbox(agent, now):
+        if row["kind"] in ("ping", "remind", "remind_red", "thread") and row["ref"]:
+            ev0 = s.event(row["ref"])
+            if ev0 is not None and ev0["status"] in ("resolved", "expired", "dropped", "dismissed", "done") and row["kind"] != "thread":
+                # it cleared while it waited (e.g. overnight): nothing is sent
+                s.db.execute("UPDATE outbox SET sent_at=?, error='cleared before sending' WHERE id=?", (iso(now), row["id"]))
+                continue
+        if sent_to.get(row["owner"], 0) >= pace and row["kind"] not in ("remind_red",):
+            continue  # never a flood: at most `pace` messages per person per tick; the rest wait their turn, in order
+        sent_to[row["owner"]] = sent_to.get(row["owner"], 0) + 1
         meta = json.loads(row["meta"] or "{}") if "meta" in row.keys() else {}
         attach = meta.get("attach")
         reply_to = meta.get("reply_to")
@@ -953,10 +967,33 @@ def due_tick(cfg: Config, agent: str, now: datetime | None = None) -> int:
     now = now or utcnow()
     s, team = cfg.store, cfg.team
     n = 0
-    for t in s.due_timers(now):
-        ev = s.event(t["ref"])
-        if ev is None or ev["agent"] != agent:
+    timers = [t for t in s.due_timers(now) if (s.event(t["ref"]) or {"agent": None})["agent"] == agent]
+    # catch-up after downtime: what came due while the service was down goes once, in order, as ONE numbered
+    # message per person (never a flood); on-time timers go one by one as usual
+    late = [t for t in timers if from_iso(t["due"]) < now - timedelta(minutes=10)]
+    by_owner: dict[str, list] = {}
+    for t in late:
+        by_owner.setdefault(s.event(t["ref"])["owner"], []).append(t)
+    bundled = set()
+    for owner_name, ts in by_owner.items():
+        if len(ts) < 2:
             continue
+        ts.sort(key=lambda t: t["due"])
+        items = [(f"Still open: {_short_what(s.event(t['ref']))}.", t["ref"]) for t in ts[:5]]
+        owner = team.people[owner_name]
+        head = f"<@{owner['chat_id']}> While I was offline, these came due:"
+        text = head + "\n" + "\n".join(f"{i}. {line}" for i, (line, _) in enumerate(items, 1))
+        s.queue(agent=agent, ref=items[0][1], kind="digest", owner=owner_name, text=text, not_before=Hours(owner).out_of_quiet(now),
+                meta={"refs": [r for _, r in items], "lines": [r for _, r in items]})
+        for t in ts:
+            s.db.execute("UPDATE events SET status='posted' WHERE ref=? AND status='snoozed'", (t["ref"],))
+            s.db.execute("UPDATE timers SET done_at=? WHERE id=?", (iso(now), t["id"]))
+            bundled.add(t["id"])
+        n += 1
+    for t in timers:
+        if t["id"] in bundled:
+            continue
+        ev = s.event(t["ref"])
         owner = team.people[ev["owner"]]
         parts = json.loads(ev["action"] or "{}")
         if t["kind"] == "snooze":
@@ -1047,12 +1084,15 @@ def ladder_tick(cfg: Config, agent: str, now: datetime) -> int:
         c = _comp(ev)
         born_red = (p["sev_at_post"] or ev["severity"]) == "red"
         if born_red:
-            if not p["reminded"] and now >= h.add_working(posted, timedelta(hours=team.unanswered_red_hours)):
+            urgent_night = not h.working(posted)  # sent outside working hours because it was urgent: clock time
+            remind_at = (posted + timedelta(hours=team.unanswered_red_hours)) if urgent_night else h.add_working(posted, timedelta(hours=team.unanswered_red_hours))
+            esc_at_red = (posted + timedelta(hours=2 * team.unanswered_red_hours)) if urgent_night else h.add_working(posted, timedelta(hours=2 * team.unanswered_red_hours))
+            if not p["reminded"] and now >= remind_at:
                 s.queue(agent=agent, ref=ev["ref"], kind="remind_red", owner=owner["name"], text=_remind_text(ev, red=True),
                         not_before=now, meta={"reply_to": p["message_id"]})
                 s.db.execute("UPDATE pings SET reminded=1, reminded_at=? WHERE ref=?", (iso(now), ev["ref"]))
                 n += 1
-            elif p["reminded"] and not p["escalated"] and now >= h.add_working(posted, timedelta(hours=2 * team.unanswered_red_hours)):
+            elif p["reminded"] and not p["escalated"] and now >= esc_at_red:
                 n += _escalate(cfg, agent, ev, p, owner, now)
         elif c.get("deadline"):
             if not h.working(now):

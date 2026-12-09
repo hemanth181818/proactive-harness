@@ -14,6 +14,7 @@ except Exception:  # pragma: no cover
     ZoneInfo = None  # type: ignore
 
 DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+HOLIDAYS: set[str] = set()  # "YYYY-MM-DD" for the whole team (team file "holidays"); a person's own "holidays" add to it
 _OFFSET = re.compile(r"^([+-])(\d{1,2}):?(\d{2})$")
 
 
@@ -62,6 +63,10 @@ class Hours:
         self.quiet_start, self.quiet_end = parse_hhmm(a), parse_hhmm(b)
         days = person.get("working_days") or "mon-sat"
         self.work_days = _days(days)
+        self.holidays = set(HOLIDAYS) | {str(d) for d in (person.get("holidays") or [])}
+
+    def _workday(self, d) -> bool:
+        return DAYS[d.weekday()] in self.work_days and d.isoformat() not in self.holidays
 
     def local(self, at: datetime) -> datetime:
         return at.astimezone(self.tz)
@@ -82,17 +87,17 @@ class Hours:
         for back in (0, 1):
             d = (lt - timedelta(days=back)).date()
             s, e = self._window(d)
-            if DAYS[d.weekday()] in self.work_days and s <= lt < e:
+            if self._workday(d) and s <= lt < e:
                 return True
         return False
 
     def next_work_start(self, at: datetime) -> datetime:
         """The next moment working hours begin (today if before start on a working day)."""
         lt = self.local(at)
-        for i in range(0, 8):
+        for i in range(0, 40):
             d = (lt + timedelta(days=i)).date()
             start, _ = self._window(d)
-            if DAYS[d.weekday()] in self.work_days and start > lt:
+            if self._workday(d) and start > lt:
                 return start.astimezone(timezone.utc)
         return (lt + timedelta(days=1)).astimezone(timezone.utc)
 

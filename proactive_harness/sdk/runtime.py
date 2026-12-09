@@ -32,11 +32,12 @@ import shlex
 import sqlite3
 import subprocess
 import sys
+import threading
 import urllib.request
 from dataclasses import fields
 from datetime import datetime
 
-from .findings import Finding, emit, skip
+from .findings import Finding, Stale, emit, skip
 from .judge import judge
 
 _REGISTRY: list = []
@@ -136,9 +137,9 @@ def specs(cfg) -> list[dict]:
                 m["agent"] = w.get("agent") or m["agent"]
                 if w.get("every"):
                     m["every"] = w["every"]
-                out.append(dict(m, id=f"{w['file']}:{fn.__name__}", fn=fn))
+                out.append(dict(m, id=f"{w['file']}:{fn.__name__}", fn=fn, label=w.get("label") or m.get("label")))
         elif w.get("run"):
-            out.append({"id": w.get("id") or w["run"], "agent": w["agent"], "kind": w["kind"], "every": w.get("every", "0 * * * *"),
+            out.append({"id": w.get("id") or w["run"], "label": w.get("label"), "agent": w["agent"], "kind": w["kind"], "every": w.get("every", "0 * * * *"),
                         "run": w["run"], "first_n": w.get("first_n", 3), "per_run_n": w.get("per_run_n", 3), "ping_n": w.get("ping_n", 1)})
     return out
 
@@ -160,7 +161,21 @@ def run_spec(cfg, spec: dict, now: datetime, state_dir: str, dry: bool = False) 
     agent, kind = spec["agent"], spec["kind"]
     try:
         if "fn" in spec:
-            found = spec["fn"](Context(cfg, agent, kind, now, state_dir)) or []
+            box: dict = {}
+
+            def _go():
+                try:
+                    box["found"] = spec["fn"](Context(cfg, agent, kind, now, state_dir)) or []
+                except Exception as e:  # handed back to the caller's thread
+                    box["error"] = e
+            t = threading.Thread(target=_go, daemon=True)
+            t.start()
+            t.join(float(spec.get("timeout", 300)))
+            if t.is_alive():
+                return skip(kind, f"timeout after {int(float(spec.get('timeout', 300)))}s")
+            if "error" in box:
+                raise box["error"]
+            found = box["found"]
         else:
             from .. import learn as L
             payload = {"agent": agent, "kind": kind, "now": now.isoformat(), "owner": L.owner(cfg, kind),
@@ -172,6 +187,8 @@ def run_spec(cfg, spec: dict, now: datetime, state_dir: str, dry: bool = False) 
                 return skip(kind, f"watcher exited {p.returncode}: {p.stderr.strip()[:200]}")
             found = (json.loads(p.stdout or "{}") or {}).get("findings", [])
         findings = [_to_finding(f, kind) for f in found]
+    except Stale as e:
+        return skip(kind, f"stale: {str(e)[:200]}")
     except Exception as e:  # a broken watcher never takes the service down
         return skip(kind, f"{type(e).__name__}: {str(e)[:200]}")
     return emit(cfg, agent, kind, findings, first_n=spec.get("first_n", 3), per_run_n=spec.get("per_run_n", 3),
@@ -187,12 +204,25 @@ def run_watchers(cfg, *, agent: str | None = None, now: datetime | None = None, 
     state_dir = state_dir or cfg._p(cfg.raw.get("state_dir", "state"))
     tz = cfg.raw.get("tz")
     res, agents = [], set()
+    from .. import health as HL
+    from ..schedule import missed
+    from ..timeutil import from_iso
+    runs = HL.last_runs(cfg.store)
     for sp in specs(cfg):
         if agent and sp["agent"] != agent:
             continue
+        last = runs.get(sp["id"], {}).get("last_run_at")
+        caught_up = False
         if due_only and not due(sp["every"], now, tz):
-            continue
-        res.append(dict(run_spec(cfg, sp, now, state_dir, dry), watcher=sp["id"]))
+            if not missed(sp["every"], from_iso(last) if last else None, now, tz):
+                continue
+            caught_up = True  # its time passed while the service was down: run once now
+        r = run_spec(cfg, sp, now, state_dir, dry)
+        if not dry:
+            h = HL.record(cfg, sp, r, now)
+            if h:
+                r = dict(r, health=h)
+        res.append(dict(r, watcher=sp["id"], **({"caught_up": True} if caught_up else {})))
         agents.add(sp["agent"])
     if not dry:  # a dry run records and submits nothing
         for a in sorted(agents):

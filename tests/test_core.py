@@ -286,7 +286,7 @@ class Flow(unittest.TestCase):
         night = at(7, 23)
         ref = self.ev(night)["ref"]
         r = submit(self.cfg, ref=ref, decision="ping", what="ROAS on Mouse A fell 3.1 → 1.9 since Fri.", why="ATC halved.", do="Cut Ad set B", now=night)
-        self.assertEqual(r["posts_at"], "2026-12-08T02:30:00Z")  # 08:00 IST
+        self.assertEqual(r["posts_at"], "2026-12-08T04:30:00Z")  # found in quiet hours: at the working start, 10:00 IST
         s.mute("Asha", "meta.roas_drop", None)
         ref2 = s.add_event(self.cfg.team, seen_by="marketing", kind="meta.roas_drop", entity="campaign:keyboardh", severity="amber", band="x", summary="s")["ref"]
         self.assertEqual(submit(self.cfg, ref=ref2, decision="ping", what="Keyboard ROAS 2.0 → 1.5", now=night)["result"], "muted by owner")

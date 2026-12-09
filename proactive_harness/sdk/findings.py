@@ -139,6 +139,11 @@ def emit(cfg, agent: str, kind: str, findings: list[Finding], *, first_n: int = 
     return out
 
 
+class Stale(Exception):
+    """Raise from a watcher when its data source has gone quiet (a table or file not updated, an export missing).
+    It counts toward the watcher's health like a failure: after N in a row the tech owner hears about it once."""
+
+
 def skip(kind: str, reason: str) -> dict:
     """A kind that couldn't be checked this run: nothing is emitted or resolved."""
     return {"kind": kind, "skipped": reason}

@@ -145,3 +145,20 @@ proactive-harness watch --agent marketing --dry
 ```
 
 `--dry` runs every watcher now and prints what would become events, with the three lines. No new events are recorded and the baseline is not saved.
+
+## When the data goes quiet
+
+Raise `Stale` when your source has stopped updating (an export not refreshed, a table with no rows today):
+
+```python
+from proactive_harness.sdk import watcher, Stale
+
+@watcher("stock.low_cover", every="0 * * * *")
+def low_cover(ctx):
+    rows = ctx.sql("shop", "SELECT MAX(updated_at) AS at FROM stock")
+    if rows[0]["at"] < "2026-12-09":
+        raise Stale("the stock table hasn't updated today")
+    ...
+```
+
+A `Stale`, an error or a timeout counts toward the watcher's health: after `health_fail_after` in a row the tech owner gets one message, and one line when it works again ([how-it-works.md](how-it-works.md)).

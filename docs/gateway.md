@@ -48,7 +48,7 @@ Every key, including the limits, is in [config.md](config.md#actionsjson). The l
 | `max_change_pct` | a change from `params.from` to `params.to` larger than this percent |
 | `max_amount` | a `params.amount` over this |
 | `min_price` | a `params.to` under this |
-| `hours` | anything outside the window, unless the action is marked `stops_a_loss` |
+| `hours` | anything outside the window, urgent or not |
 | `approvers` | a yes from anyone else |
 | `via: never` | always: a person does it |
 | `exclude_ids`, `exclude_name_words`, `exclude_flags` | these targets |

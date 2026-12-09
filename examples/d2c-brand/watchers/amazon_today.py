@@ -4,7 +4,7 @@ The old watchdog read amazon_ads_report_<today>.json, which only exists the next
 yesterday's file. This watch reads TODAY's numbers, read-only, with the existing credentials (read at run time from
 the secrets file, by path; never printed or logged):
 
-  every check (owner's line, default 15 min, 07:00-23:59 IST), one shared call for all checks:
+  every check (owner's line, default 15 min, around the clock), one shared call for all checks:
     POST {region}/sp/campaigns/budget/usage   budget used % per campaign (Amazon's near-real-time pacing data; each
                                               row carries usageUpdatedTimestamp). spend today ~= budget x usage %.
   once an hour (cached):
@@ -291,8 +291,7 @@ def run(cfg, *, state_dir=None, now=None, dry=False, opener=None) -> list[dict]:
     ist = now.astimezone(IST)
     every = T(cfg, "amazon_ads.spend_cap", "check_every") or 15
     st = load_state("amazon_ads.intraday", state_dir)
-    if ist.hour < 7:
-        return [skip("amazon_ads.spend_today", "watched 07:00-23:59")]
+    # watched around the clock; night readings feed the pace curves and history, and messages wait for people
     last = st.get("last_check")
     if last and not dry and (now - datetime.fromisoformat(last)).total_seconds() < every * 60 - 30:
         return [skip("amazon_ads.spend_today", f"next check in under {every:g} min")]

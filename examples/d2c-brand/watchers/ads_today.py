@@ -267,8 +267,7 @@ def _due(cfg, st: dict, now, dry: bool) -> bool:
 def run_meta(cfg, *, state_dir=None, now=None, dry=False, env=None, opener=None, usual=None, acct_roas=None) -> list[dict]:
     now = now or datetime.now(timezone.utc)
     ist = now.astimezone(IST)
-    if ist.hour < 7:
-        return [skip("meta.spend_pace", "watched 07:00-23:59")]
+    # watched around the clock; night readings feed the pace curves and history, and messages wait for people
     env = env if env is not None else read_env(ADS_ENV)
     missing = [k for k in META_NEED if not env.get(k)]
     if missing:
@@ -325,8 +324,7 @@ def run_meta(cfg, *, state_dir=None, now=None, dry=False, env=None, opener=None,
 def run_google(cfg, *, state_dir=None, now=None, dry=False, env=None, opener=None) -> list[dict]:
     now = now or datetime.now(timezone.utc)
     ist = now.astimezone(IST)
-    if ist.hour < 7:
-        return [skip("google_ads.spend_pace", "watched 07:00-23:59")]
+    # watched around the clock; night readings feed the pace curves and history, and messages wait for people
     env = env if env is not None else read_env(ADS_ENV)
     missing = [k for k in GOOGLE_NEED if not env.get(k)]
     if missing:

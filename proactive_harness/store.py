@@ -80,7 +80,7 @@ COOLDOWN = timedelta(hours=24)
 class Store:
     def __init__(self, path: str, prefixes: dict | None = None):
         self.prefixes = dict(prefixes or {})
-        self.db = sqlite3.connect(path, timeout=30, isolation_level=None)
+        self.db = sqlite3.connect(path, timeout=30, isolation_level=None, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA busy_timeout=30000")

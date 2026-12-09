@@ -82,6 +82,11 @@ def serve(cfg_path: str, *, once: bool = False, http_port: int | None = None, op
     while True:
         now = now_fn()
         try:
+            from .health import beat
+            results.append({"heartbeat": beat(cfg, now, opener=opener)})
+        except Exception as e:
+            log(cfg, {"run": "heartbeat", "error": f"{type(e).__name__}: {str(e)[:200]}"})
+        try:
             w = run_watchers(cfg, now=now, due_only=not once)
             if w:
                 log(cfg, {"run": "watchers", "results": w})

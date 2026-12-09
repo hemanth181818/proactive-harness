@@ -261,7 +261,7 @@ One row per action type the gateway may run. See [gateway.md](gateway.md).
 | `via` | `steps` (default): hand over steps, write nothing. `local`: run it through the adapter, only when the `writes` switch is on. `never`: refuse; a person does it. |
 | `approvers` | names allowed to approve it; the approver must also have the type in their `approves` |
 | `undo` | `true`: "undo" puts the read-back "before" value back |
-| `hours` | `HH:MM-HH:MM` window, in the row's `tz`, else the install's `tz`, else UTC. An action marked `stops_a_loss` may run outside it. |
+| `hours` | `HH:MM-HH:MM` window, in the row's `tz`, else the install's `tz`, else UTC. Nothing runs outside it, urgent or not. |
 | `tz` | the window's time zone |
 | `only_ref` | run this row only for one item (a one-off live test) |
 | `max_change_pct` | the largest change from `params.from` to `params.to`, in percent |
@@ -287,3 +287,15 @@ PROACTIVE_HARNESS_HTTP_TOKEN=
 ```
 
 `init` writes it with mode 0600. Lines are `KEY=value`; `export KEY=value`, quotes and `#` comments are accepted. See [security.md](security.md).
+
+## Around the clock
+
+| Key | Default | What it does |
+|---|---|---|
+| `holidays` | `[]` | `"YYYY-MM-DD"` days with no working time for everyone (also allowed in the team file; a person's own `holidays` add to it). Watchers still run. |
+| `health_fail_after` | `3` | failures, timeouts or `Stale` results in a row before the tech owner hears about a watcher once |
+| `heartbeat_url` | | a dead-man URL pinged every serve tick (healthchecks.io style) |
+| `heartbeat_url_env` | | the NAME of a secret that holds that URL, if you'd rather not put it in the config |
+| `max_per_person_per_tick` | `2` | at most this many messages to one person per tick; the rest wait their turn, in order (urgent reminders are exempt) |
+
+A watcher entry can also carry `"label"` (how health messages name it, e.g. "Shop stock check") and `"timeout"` in seconds (default 300). See [how-it-works.md](how-it-works.md).

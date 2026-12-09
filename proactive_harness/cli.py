@@ -272,9 +272,17 @@ def main(argv=None) -> int:
     if a.cmd == "status":
         s = cfg.store
         rows = s.db.execute("SELECT agent, status, COUNT(*) n FROM events GROUP BY agent, status").fetchall()
-        print(json.dumps({"writes": s.switch("writes", "off"), "all": s.switch("all", "on"), "shadow": bool(cfg.shadow_to),
+        from . import health as HL
+        runs = HL.last_runs(s)
+        errs = s.db.execute("SELECT agent, kind, owner, error FROM outbox WHERE error IS NOT NULL AND error NOT IN "
+                            "('cleared before sending', 'recovered before sending') ORDER BY id DESC LIMIT 5").fetchall()
+        fails = s.db.execute("SELECT at, ref, detail FROM audit WHERE what IN ('post failed', 'dm read failed') ORDER BY rowid DESC LIMIT 5").fetchall()
+        print(json.dumps({"last_tick": HL.last_beat(s), "writes": s.switch("writes", "off"), "all": s.switch("all", "on"),
+                          "shadow": bool(cfg.shadow_to),
+                          "watchers": {k: {x: v[x] for x in ("last_run_at", "last_ok_at", "fails", "last_error")} for k, v in runs.items()},
                           "events": [dict(r) for r in rows],
-                          "outbox_waiting": s.db.execute("SELECT COUNT(*) FROM outbox WHERE sent_at IS NULL AND error IS NULL").fetchone()[0]}, indent=1))
+                          "outbox_waiting": s.db.execute("SELECT COUNT(*) FROM outbox WHERE sent_at IS NULL AND error IS NULL").fetchone()[0],
+                          "recent_errors": [dict(r) for r in errs] + [dict(r) for r in fails]}, indent=1, default=str))
         return 0
     return 1
 

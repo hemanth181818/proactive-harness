@@ -2,6 +2,8 @@
 
 Proactive Harness is a small service that runs next to any AI agent and makes it proactive. It checks your data on a schedule, tells the one right person what moved in three short lines, follows up until someone acts, and runs approved changes through a gateway with limits.
 
+**Start here: [how it works](docs/how-it-works.md)**, the full loop from a watcher to a follow-up, what runs around the clock, and what waits for people.
+
 It is a standard-library Python package (3.9+, no dependencies). The CLI is `proactive-harness`, with the short alias `ph`.
 
 **Status: not published.** Nothing is on npm or PyPI yet, and no license has been chosen (see `LICENSE.TODO`). Today the only working install is from a local clone. The `npx`, `uvx` and `pipx` commands below are how it will install once it is published.
@@ -77,7 +79,7 @@ Discord, Slack, Telegram and the WhatsApp Cloud API, behind one interface. Each 
 - [examples/shopify-stock](examples/shopify-stock): days of stock against the reorder lead time, from a read-only SQL source.
 - [examples/ads-no-orders](examples/ads-no-orders): an ad or campaign that spent over a line today with 0 orders, as an any-language watcher.
 - [examples/stale-data](examples/stale-data): time-aware freshness for tables and files.
-- [examples/d2c-brand](examples/d2c-brand): a full, anonymised install for a direct-to-consumer brand with four agents (marketing, supply, tech, finance), 13 people and many watchers. It is a reference: its paths are for one Windows machine and it reads data through that install's own tools, so it does not run as-is.
+- [examples/d2c-brand](examples/d2c-brand): a full, anonymised install for a direct-to-consumer brand with four agents (marketing, supply, tech, finance), 13 people and many watchers. It is a reference: its paths are relative to the example folder, but it reads data through that install's own databases and API credentials, so it does not run as-is.
 
 Each of the first three runs offline:
 

@@ -53,6 +53,20 @@ def parse(every: str):
             {d % 7 for d in _field(dow, 0, 7)})
 
 
+def missed(every: str, last: datetime | None, now: datetime, tz: str | None = None, cap_days: int = 8) -> bool:
+    """Whether the schedule fired at least once after `last` and before the current minute (the service was down)."""
+    from datetime import timedelta
+    if last is None:
+        return False
+    t = max(last, now - timedelta(days=cap_days)).replace(second=0, microsecond=0) + timedelta(minutes=1)
+    end = now.replace(second=0, microsecond=0)
+    while t < end:
+        if due(every, t, tz):
+            return True
+        t += timedelta(minutes=1)
+    return False
+
+
 def due(every: str, now: datetime, tz: str | None = None) -> bool:
     """Whether this schedule fires in the minute containing `now` (local to tz)."""
     mi, h, dom, mon, dow = parse(every)
