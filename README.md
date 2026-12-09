@@ -1,6 +1,6 @@
 # Proactive Harness
 
-Proactive Harness is a small service that runs next to any AI agent and makes it proactive. It checks your data on a schedule, tells the one right person what moved in three short lines, follows up until someone acts, and runs approved changes through a gateway with limits.
+Proactive Harness turns any AI agent into a proactive teammate. It watches your business data 24/7, tells the one right person what changed in three clear lines, follows up until it's handled, and makes approved changes to your ads and systems safely, with limits and undo. It works with the agent you already use (Hermes, Claude, Grok, Instinct or anything that speaks MCP) and the chat your team already lives in (Slack, Discord, Telegram, WhatsApp).
 
 **Start here: [how it works](docs/how-it-works.md)**, the full loop from a watcher to a follow-up, what runs around the clock, and what waits for people.
 
